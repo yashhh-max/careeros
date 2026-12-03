@@ -11,7 +11,6 @@ import { StudentProfilePatchSchema } from '../src/shared/types.js';
 import { getMemory, resetMemory, saveMemory } from './services/memoryStore.js';
 import { generateValidatedJSON } from './services/gemini.js';
 import {
-  CareerRecommendationItemSchema,
   JobAnalyzeResponseSchema,
   LearningQuizResponseSchema,
   MockInterviewResponseSchema,
@@ -20,6 +19,7 @@ import {
 } from './services/aiContracts.js';
 import { generateCareerRecommendations, generateRoadmapAndPlan, runSupervisor } from './services/supervisor.js';
 import { validateAdaptiveSchedule, validateWeeklyPlanState } from './services/adaptivePlan.js';
+import { applyMemoryPatch, MemoryPatchSchema } from './services/memoryPatch.js';
 import {
   createProposal,
   getProposal,
@@ -330,122 +330,6 @@ app.get('/api/memory', (req, res) => {
   res.json(getMemory(sid));
 });
 
-const WeeklyPlanItemSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  day: z.string().trim().min(1).max(32),
-  focus: z.string().trim().min(1).max(500),
-  minutes: z.number().int().min(1).max(600),
-  module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
-  completed: z.boolean(),
-});
-
-const RoadmapMilestoneSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  title: z.string().trim().min(1).max(300),
-  horizon: z.enum(['Short-Term', 'Medium-Term', 'Long-Term']),
-  description: z.string().max(2000),
-  prerequisites: z.array(z.string().max(200)).max(20),
-  skillsGained: z.array(z.string().max(120)).max(20),
-  completed: z.boolean(),
-});
-
-const LearningTaskSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  title: z.string().trim().min(1).max(300),
-  skill: z.string().trim().min(1).max(120),
-  estimatedMinutes: z.number().int().min(1).max(600),
-  resourceTitle: z.string().max(300),
-  resourceUrl: z.string().max(1000),
-  completed: z.boolean(),
-});
-
-const ProjectItemSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  title: z.string().trim().min(1).max(300),
-  difficulty: z.enum(['Beginner', 'Intermediate', 'Advanced']),
-  techStack: z.array(z.string().max(120)).max(20),
-  objectives: z.array(z.string().max(500)).max(20),
-  milestones: z
-    .array(
-      z.object({
-        id: z.string().trim().min(1).max(128),
-        title: z.string().trim().min(1).max(300),
-        done: z.boolean(),
-      })
-    )
-    .max(20),
-  estimatedHours: z.number().min(0).max(1000),
-  status: z.enum(['Suggested', 'In Progress', 'Completed']),
-  githubUrl: z.string().max(1000).optional(),
-});
-
-const OpportunityItemSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  title: z.string().trim().min(1).max(300),
-  category: z.enum(['Hackathon', 'Fellowship', 'Scholarship', 'Workshop', 'Competition', 'Internship']),
-  organizer: z.string().max(300),
-  deadline: z.string().max(200),
-  eligibility: z.string().max(500),
-  relevanceReason: z.string().max(1000),
-  sourceUrl: z.string().max(1000),
-  verifiedStatus: z.enum(['Curated Verified Source', 'User-Submitted Analysis']),
-  bookmarked: z.boolean(),
-});
-
-const JobApplicationSchema = z.object({
-  id: z.string().trim().min(1).max(128),
-  role: z.string().trim().min(1).max(300),
-  company: z.string().max(300),
-  url: z.string().max(1000).optional(),
-  matchingSkills: z.array(z.string().max(120)).max(50),
-  missingSkills: z.array(z.string().max(120)).max(50),
-  prepSteps: z.array(z.string().max(500)).max(30),
-  status: z.enum(['Saved', 'Preparing', 'Applied', 'Interview', 'Offer', 'Rejected']),
-  updatedAt: z.string().max(100),
-});
-
-const InteractionSchema = z.object({
-  role: z.enum(['user', 'supervisor']),
-  text: z.string().max(4000),
-  timestamp: z.string().max(100),
-});
-
-const MemoryPatchSchema = z
-  .object({
-    expectedRevision: z.number().int().min(0),
-    profile: StudentProfilePatchSchema.optional(),
-    recommendations: z.array(CareerRecommendationItemSchema).max(50).optional(),
-    roadmap: z.array(RoadmapMilestoneSchema).max(100).optional(),
-    targetSkills: z.array(z.string().max(120)).max(100).optional(),
-    learningTasks: z.array(LearningTaskSchema).max(100).optional(),
-    projects: z.array(ProjectItemSchema).max(100).optional(),
-    opportunities: z.array(OpportunityItemSchema).max(100).optional(),
-    applications: z.array(JobApplicationSchema).max(100).optional(),
-    weeklyPlan: z.array(WeeklyPlanItemSchema).max(30).optional(),
-    resumeDraft: z.string().max(20000).optional(),
-    recentInteractions: z.array(InteractionSchema).max(50).optional(),
-  })
-  .strict();
-
-function hasUniqueIds(items: { id: string }[]): boolean {
-  const seen = new Set<string>();
-  for (const item of items) {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-  }
-  return true;
-}
-
-function mergePreservingCompleted<T extends { id: string }>(
-  currentItems: T[],
-  incomingItems: T[],
-  isCompleted: (item: T) => boolean
-): T[] {
-  const incomingIds = new Set(incomingItems.map((item) => item.id));
-  const omittedCompleted = currentItems.filter((item) => isCompleted(item) && !incomingIds.has(item.id));
-  return [...omittedCompleted, ...incomingItems];
-}
-
 app.put('/api/memory', requireTrustedOrigin, requireVerifiedSession, (req: VerifiedRequest, res) => {
   const sid = req.verifiedSessionId!;
   const parsed = MemoryPatchSchema.safeParse(req.body);
@@ -454,65 +338,12 @@ app.put('/api/memory', requireTrustedOrigin, requireVerifiedSession, (req: Verif
     return;
   }
   const current = getMemory(sid);
-  const { expectedRevision, profile, ...rest } = parsed.data;
-  if (expectedRevision !== current.revision) {
-    res.status(409).json({
-      error: 'REVISION_CONFLICT',
-      message: 'Student memory was updated elsewhere. Refresh and retry.',
-      currentRevision: current.revision,
-    });
+  const result = applyMemoryPatch(current, parsed.data);
+  if (!result.ok) {
+    res.status(result.status).json(result.body);
     return;
   }
-
-  if (rest.roadmap && !hasUniqueIds(rest.roadmap)) {
-    res.status(400).json({ error: 'Duplicate roadmap item ids are not allowed.' });
-    return;
-  }
-  if (rest.learningTasks && !hasUniqueIds(rest.learningTasks)) {
-    res.status(400).json({ error: 'Duplicate learning task ids are not allowed.' });
-    return;
-  }
-  if (rest.projects && !hasUniqueIds(rest.projects)) {
-    res.status(400).json({ error: 'Duplicate project ids are not allowed.' });
-    return;
-  }
-  if (rest.weeklyPlan && !hasUniqueIds(rest.weeklyPlan)) {
-    res.status(400).json({ error: 'Duplicate weeklyPlan ids are not allowed.' });
-    return;
-  }
-
-  const nextRoadmap = rest.roadmap
-    ? mergePreservingCompleted(current.roadmap, rest.roadmap, (m) => m.completed)
-    : current.roadmap;
-  const nextTasks = rest.learningTasks
-    ? mergePreservingCompleted(current.learningTasks, rest.learningTasks, (t) => t.completed)
-    : current.learningTasks;
-  const nextProjects = rest.projects
-    ? mergePreservingCompleted(current.projects, rest.projects, (p) => p.status === 'Completed')
-    : current.projects;
-  const nextWeeklyPlan = rest.weeklyPlan
-    ? mergePreservingCompleted(current.weeklyPlan, rest.weeklyPlan, (w) => w.completed)
-    : current.weeklyPlan;
-
-  const updated = {
-    ...current,
-    ...rest,
-    roadmap: nextRoadmap,
-    learningTasks: nextTasks,
-    projects: nextProjects,
-    weeklyPlan: nextWeeklyPlan,
-    ...(profile ? { profile: { ...current.profile, ...profile } } : {}),
-    sessionId: current.sessionId,
-  };
-
-  if (rest.weeklyPlan !== undefined || profile?.dailyMinutes !== undefined) {
-    const check = validateWeeklyPlanState(updated.weeklyPlan, updated.profile.dailyMinutes);
-    if (!check.valid) {
-      res.status(400).json({ error: check.reason || 'Schedule violates daily time budget.' });
-      return;
-    }
-  }
-  res.json(saveMemory(updated));
+  res.json(saveMemory(result.updated));
 });
 
 app.delete('/api/memory', requireTrustedOrigin, requireVerifiedSession, (req: VerifiedRequest, res) => {

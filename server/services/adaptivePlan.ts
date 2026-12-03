@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { WeeklyPlanItem } from '../../src/shared/types.js';
 
 const VALID_DAYS = new Set([
@@ -10,7 +11,41 @@ const VALID_DAYS = new Set([
   'sun', 'sunday',
 ]);
 
-const VALID_MODULES = new Set(['Learning', 'Projects', 'Roadmap', 'Applications']);
+export const WEEKLY_PLAN_MODULES = ['Learning', 'Projects', 'Roadmap', 'Applications'] as const;
+const VALID_MODULES = new Set<string>(WEEKLY_PLAN_MODULES);
+
+export const MAX_WEEKLY_ID_LENGTH = 128;
+export const MAX_WEEKLY_DAY_LENGTH = 32;
+export const MAX_WEEKLY_FOCUS_LENGTH = 500;
+export const MIN_WEEKLY_MINUTES = 1;
+export const MAX_WEEKLY_MINUTES = 600;
+
+export function isValidWeekday(day: string): boolean {
+  return VALID_DAYS.has(day.trim().toLowerCase());
+}
+
+const WeeklyPlanItemBaseFields = {
+  id: z.string().trim().min(1).max(MAX_WEEKLY_ID_LENGTH),
+  day: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_WEEKLY_DAY_LENGTH)
+    .refine(isValidWeekday, { message: 'Invalid weekday' }),
+  focus: z.string().trim().min(1).max(MAX_WEEKLY_FOCUS_LENGTH),
+  minutes: z.number().int().min(MIN_WEEKLY_MINUTES).max(MAX_WEEKLY_MINUTES),
+  module: z.enum(WEEKLY_PLAN_MODULES),
+};
+
+export const GeneratedWeeklyPlanItemSchema = z.object({
+  ...WeeklyPlanItemBaseFields,
+  completed: z.literal(false).default(false),
+});
+
+export const SavedWeeklyPlanItemSchema = z.object({
+  ...WeeklyPlanItemBaseFields,
+  completed: z.boolean(),
+});
 
 export interface ScheduleValidationResult {
   valid: boolean;
@@ -22,24 +57,36 @@ export function validateWeeklyItemShape(item: unknown): { valid: boolean; reason
     return { valid: false, reason: 'weeklyPlan item must be an object.' };
   }
   const candidate = item as Record<string, unknown>;
-  if (typeof candidate.id !== 'string' || !candidate.id.trim() || candidate.id.length > 128) {
+  if (
+    typeof candidate.id !== 'string' ||
+    !candidate.id.trim() ||
+    candidate.id.trim().length > MAX_WEEKLY_ID_LENGTH
+  ) {
     return { valid: false, reason: 'weeklyPlan item must have a non-empty string id.' };
   }
-  if (typeof candidate.day !== 'string' || !VALID_DAYS.has(candidate.day.trim().toLowerCase())) {
+  if (
+    typeof candidate.day !== 'string' ||
+    candidate.day.trim().length > MAX_WEEKLY_DAY_LENGTH ||
+    !isValidWeekday(candidate.day)
+  ) {
     return { valid: false, reason: `Invalid weekday: ${String(candidate.day)}` };
   }
-  if (typeof candidate.focus !== 'string' || !candidate.focus.trim() || candidate.focus.length > 500) {
+  if (
+    typeof candidate.focus !== 'string' ||
+    !candidate.focus.trim() ||
+    candidate.focus.trim().length > MAX_WEEKLY_FOCUS_LENGTH
+  ) {
     return { valid: false, reason: `Invalid focus for ${candidate.day}.` };
   }
   if (
     typeof candidate.minutes !== 'number' ||
     !Number.isInteger(candidate.minutes) ||
-    candidate.minutes < 1 ||
-    candidate.minutes > 600
+    candidate.minutes < MIN_WEEKLY_MINUTES ||
+    candidate.minutes > MAX_WEEKLY_MINUTES
   ) {
     return {
       valid: false,
-      reason: `Invalid duration (${String(candidate.minutes)}) for ${candidate.day}; must be a positive integer between 1 and 600.`,
+      reason: `Invalid duration (${String(candidate.minutes)}) for ${candidate.day}; must be a positive integer between ${MIN_WEEKLY_MINUTES} and ${MAX_WEEKLY_MINUTES}.`,
     };
   }
   if (typeof candidate.module !== 'string' || !VALID_MODULES.has(candidate.module)) {

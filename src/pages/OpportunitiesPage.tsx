@@ -1,7 +1,20 @@
 import React, { useState } from 'react';
 import { Bookmark, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
-import { apiFetch, saveMemory } from '../lib/api';
+import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
+
+export async function toggleOpportunityBookmark(memory: StudentMemory, id: string): Promise<StudentMemory> {
+  const nextOpps = memory.opportunities.map((o) => (o.id === id ? { ...o, bookmarked: !o.bookmarked } : o));
+  return saveMemory({ opportunities: nextOpps }, memory.revision);
+}
+
+export async function analyzeOpportunitySubmission(text: string, url: string): Promise<StudentMemory> {
+  const res = await apiFetch<{ memory: StudentMemory }>('/api/opportunities/analyze', {
+    method: 'POST',
+    body: JSON.stringify({ text, url }),
+  });
+  return res.memory;
+}
 
 interface Props {
   memory: StudentMemory;
@@ -13,25 +26,42 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [error, setError] = useState('');
 
   const toggleBookmark = async (id: string) => {
-    const nextOpps = memory.opportunities.map((o) => (o.id === id ? { ...o, bookmarked: !o.bookmarked } : o));
-    const saved = await saveMemory({ opportunities: nextOpps }, memory.revision);
-    onUpdate(saved);
+    if (savingId) return;
+    setSavingId(id);
+    setError('');
+    setStatusMessage('Updating bookmark...');
+    try {
+      const saved = await toggleOpportunityBookmark(memory, id);
+      onUpdate(saved);
+      setStatusMessage('Bookmark updated.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to update bookmark.'));
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const analyzeOpportunity = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || loading) return;
     setLoading(true);
+    setError('');
+    setStatusMessage('Analyzing opportunity...');
     try {
-      const res = await apiFetch<{ memory: StudentMemory }>('/api/opportunities/analyze', {
-        method: 'POST',
-        body: JSON.stringify({ text, url }),
-      });
-      onUpdate(res.memory);
+      const updated = await analyzeOpportunitySubmission(text, url);
+      onUpdate(updated);
       setText('');
       setUrl('');
+      setStatusMessage('Opportunity analyzed and bookmarked.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to analyze opportunity.'));
     } finally {
       setLoading(false);
     }
@@ -55,19 +85,37 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
 
       <form onSubmit={analyzeOpportunity} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Analyze New Opportunity</h2>
-        <input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="Source URL (optional)"
-          className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
-        />
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={3}
-          placeholder="Paste opportunity description, eligibility, and deadline..."
-          className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
-        />
+        <div>
+          <label htmlFor="opportunity-url" className="sr-only">Source URL (optional)</label>
+          <input
+            id="opportunity-url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="Source URL (optional)"
+            className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+          />
+        </div>
+        <div>
+          <label htmlFor="opportunity-description" className="sr-only">Opportunity description</label>
+          <textarea
+            id="opportunity-description"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            placeholder="Paste opportunity description, eligibility, and deadline..."
+            className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+          />
+        </div>
+        {statusMessage && (
+          <p role="status" aria-live="polite" className="text-xs font-medium text-teal-700 dark:text-teal-300">
+            {statusMessage}
+          </p>
+        )}
+        {error && (
+          <p role="alert" aria-live="assertive" className="text-xs font-medium text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
         <button
           type="submit"
           disabled={loading}
@@ -106,9 +154,11 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
                 <p className="text-xs text-slate-500">{o.organizer} · Deadline: {o.deadline}</p>
               </div>
               <button
+                type="button"
+                disabled={savingId === o.id}
                 onClick={() => toggleBookmark(o.id)}
-                className={`rounded-lg p-2 ${o.bookmarked ? 'text-amber-500' : 'text-slate-400 hover:text-slate-600'}`}
-                aria-label="Bookmark opportunity"
+                className={`rounded-lg p-2 disabled:opacity-60 ${o.bookmarked ? 'text-amber-500' : 'text-slate-400 hover:text-slate-600'}`}
+                aria-label={`${o.bookmarked ? 'Remove bookmark for' : 'Bookmark'} ${o.title}`}
               >
                 <Bookmark className="h-4 w-4 fill-current" />
               </button>

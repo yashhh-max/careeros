@@ -588,6 +588,71 @@ describe('Release Repairs Regression Suite', () => {
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);
   });
 
+  it('5b) legacy service origin requires exact APP_ORIGIN match even with Sec-Fetch-Site: same-origin and rejects official origin when configured for legacy', async () => {
+    const { headers } = await newCookieJar();
+    const legacyOrigin = 'https://careeros-c72u.onrender.com';
+    const officialOrigin = 'https://careeros-1-ebek.onrender.com';
+    const prevAppOrigin = process.env.APP_ORIGIN;
+
+    try {
+      // Only official origin configured: exact same-origin request to legacy origin must 403 with 0 model calls
+      process.env.APP_ORIGIN = officialOrigin;
+      const legacyRejected = await fetch(`${baseUrl}/api/learning/quiz`, {
+        method: 'POST',
+        headers: {
+          ...headers,
+          Origin: legacyOrigin,
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({ skill: 'TypeScript' }),
+      });
+      expect(legacyRejected.status).toBe(403);
+      expect(await legacyRejected.json()).toEqual({ error: 'Untrusted request origin.' });
+      expect(mockGenerateContent).toHaveBeenCalledTimes(0);
+
+      // Legacy exact origin configured: same-origin legacy request must succeed (200) with 1 model call
+      process.env.APP_ORIGIN = legacyOrigin;
+      mockGenerateContent.mockResolvedValueOnce({
+        text: JSON.stringify({
+          questions: [
+            { question: 'Q1', options: ['A', 'B'], answerIndex: 0, explanation: 'E1' },
+            { question: 'Q2', options: ['A', 'B'], answerIndex: 1, explanation: 'E2' },
+            { question: 'Q3', options: ['A', 'B'], answerIndex: 0, explanation: 'E3' },
+          ],
+        }),
+      });
+      const legacyAccepted = await fetch(`${baseUrl}/api/learning/quiz`, {
+        method: 'POST',
+        headers: {
+          ...headers,
+          Origin: legacyOrigin,
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({ skill: 'TypeScript' }),
+      });
+      expect(legacyAccepted.status).toBe(200);
+      expect(legacyAccepted.headers.get('access-control-allow-origin')).toBe(legacyOrigin);
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+
+      // From legacy configuration: official origin must be rejected (403) with no additional model call
+      const officialRejected = await fetch(`${baseUrl}/api/learning/quiz`, {
+        method: 'POST',
+        headers: {
+          ...headers,
+          Origin: officialOrigin,
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({ skill: 'TypeScript' }),
+      });
+      expect(officialRejected.status).toBe(403);
+      expect(await officialRejected.json()).toEqual({ error: 'Untrusted request origin.' });
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prevAppOrigin !== undefined) process.env.APP_ORIGIN = prevAppOrigin;
+      else delete process.env.APP_ORIGIN;
+    }
+  });
+
   it('6) malformed and expired cookies are rejected on protected routes, replaced on bootstrap without data import, and startup config validates 32-byte key', async () => {
     // Malformed percent-encoded cookie must not throw 500
     expect(parseCookies('careeros_sid=%E0%A4%A; extra=%ZZ')).toEqual({

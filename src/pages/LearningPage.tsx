@@ -1,7 +1,27 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckCircle2, Circle, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
-import { apiFetch, saveMemory } from '../lib/api';
+import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
+
+export interface LearningQuizQuestion {
+  question: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string;
+}
+
+export async function toggleLearningTask(memory: StudentMemory, id: string): Promise<StudentMemory> {
+  const nextTasks = memory.learningTasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
+  return saveMemory({ learningTasks: nextTasks }, memory.revision);
+}
+
+export async function fetchLearningQuiz(skill: string): Promise<LearningQuizQuestion[]> {
+  const res = await apiFetch<{ questions: LearningQuizQuestion[] }>('/api/learning/quiz', {
+    method: 'POST',
+    body: JSON.stringify({ skill }),
+  });
+  return res.questions || [];
+}
 
 interface Props {
   memory: StudentMemory;
@@ -10,30 +30,48 @@ interface Props {
 
 export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [quizSkill, setQuizSkill] = useState('');
-  const [quiz, setQuiz] = useState<{ question: string; options: string[]; answerIndex: number; explanation: string }[]>([]);
+  const [quiz, setQuiz] = useState<LearningQuizQuestion[]>([]);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
   const [loadingQuiz, setLoadingQuiz] = useState(false);
+  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [error, setError] = useState('');
 
   const missingSkills = memory.targetSkills.filter(
     (ts) => !memory.profile.currentSkills.some((cs) => cs.toLowerCase() === ts.toLowerCase())
   );
 
   const toggleTask = async (id: string) => {
-    const nextTasks = memory.learningTasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
-    const saved = await saveMemory({ learningTasks: nextTasks }, memory.revision);
-    onUpdate(saved);
+    if (savingTaskId) return;
+    setSavingTaskId(id);
+    setError('');
+    setStatusMessage('Saving learning task...');
+    try {
+      const saved = await toggleLearningTask(memory, id);
+      onUpdate(saved);
+      setStatusMessage('Learning task updated.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to save learning task.'));
+    } finally {
+      setSavingTaskId(null);
+    }
   };
 
   const generateQuiz = async (skill: string) => {
+    if (loadingQuiz) return;
     setQuizSkill(skill);
     setLoadingQuiz(true);
     setSelectedAnswers({});
+    setError('');
+    setStatusMessage(`Generating practice quiz for ${skill}...`);
     try {
-      const res = await apiFetch<{ questions: typeof quiz }>('/api/learning/quiz', {
-        method: 'POST',
-        body: JSON.stringify({ skill }),
-      });
-      setQuiz(res.questions || []);
+      const questions = await fetchLearningQuiz(skill);
+      setQuiz(questions);
+      setStatusMessage(`Practice quiz ready for ${skill}.`);
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to generate practice quiz.'));
     } finally {
       setLoadingQuiz(false);
     }
@@ -47,6 +85,17 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
           Skill-gap analysis and curated tasks aligned to your target career.
         </p>
       </div>
+
+      {statusMessage && (
+        <p role="status" aria-live="polite" className="text-xs font-medium text-teal-700 dark:text-teal-300">
+          {statusMessage}
+        </p>
+      )}
+      {error && (
+        <p role="alert" aria-live="assertive" className="text-xs font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
 
       {/* Skill Gap */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -80,7 +129,14 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
           memory.learningTasks.map((t) => (
             <div key={t.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-start gap-3">
-                <button onClick={() => toggleTask(t.id)} className="mt-0.5">
+                <button
+                  type="button"
+                  onClick={() => toggleTask(t.id)}
+                  disabled={savingTaskId === t.id}
+                  aria-label={`${t.completed ? 'Mark incomplete' : 'Mark complete'}: ${t.title}`}
+                  aria-pressed={t.completed}
+                  className="mt-0.5 disabled:opacity-60"
+                >
                   {t.completed ? <CheckCircle2 className="h-5 w-5 text-teal-600" /> : <Circle className="h-5 w-5 text-slate-400" />}
                 </button>
                 <div>

@@ -1,7 +1,42 @@
 import React, { useState } from 'react';
 import { Loader2, Sparkles, UserCheck } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
-import { apiFetch, saveMemory } from '../lib/api';
+import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
+
+export interface ResumeReviewResult {
+  summary: string;
+  strengths: string[];
+  improvements: string[];
+  improvedBullets: string[];
+}
+
+export interface MockInterviewQuestion {
+  question: string;
+  focusArea: string;
+  whatGoodLooksLike: string;
+}
+
+export interface MockInterviewResult {
+  questions: MockInterviewQuestion[];
+}
+
+export async function saveResumeDraft(memory: StudentMemory, resumeText: string): Promise<StudentMemory> {
+  return saveMemory({ resumeDraft: resumeText }, memory.revision);
+}
+
+export async function requestResumeReview(resumeText: string): Promise<ResumeReviewResult> {
+  return apiFetch<ResumeReviewResult>('/api/profile/ai', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'resume-review', resumeText }),
+  });
+}
+
+export async function requestMockInterview(resumeText: string): Promise<MockInterviewResult> {
+  return apiFetch<MockInterviewResult>('/api/profile/ai', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'mock-interview', resumeText }),
+  });
+}
 
 interface Props {
   memory: StudentMemory;
@@ -10,24 +45,48 @@ interface Props {
 
 export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [resumeText, setResumeText] = useState(memory.resumeDraft);
-  const [review, setReview] = useState<{ summary: string; strengths: string[]; improvements: string[]; improvedBullets: string[] } | null>(null);
-  const [questions, setQuestions] = useState<{ question: string; focusArea: string; whatGoodLooksLike: string }[]>([]);
+  const [review, setReview] = useState<ResumeReviewResult | null>(null);
+  const [questions, setQuestions] = useState<MockInterviewQuestion[]>([]);
   const [loading, setLoading] = useState<'review' | 'interview' | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [error, setError] = useState('');
 
   const handleSaveDraft = async () => {
-    const saved = await saveMemory({ resumeDraft: resumeText }, memory.revision);
-    onUpdate(saved);
+    if (savingDraft) return;
+    setSavingDraft(true);
+    setError('');
+    setStatusMessage('Saving draft...');
+    try {
+      const saved = await saveResumeDraft(memory, resumeText);
+      onUpdate(saved);
+      setStatusMessage('Resume draft saved.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to save resume draft.'));
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   const runAI = async (mode: 'resume-review' | 'mock-interview') => {
+    if (loading !== null) return;
     setLoading(mode === 'resume-review' ? 'review' : 'interview');
+    setError('');
+    setStatusMessage(mode === 'resume-review' ? 'Reviewing resume...' : 'Generating mock interview...');
     try {
-      const res = await apiFetch<any>('/api/profile/ai', {
-        method: 'POST',
-        body: JSON.stringify({ mode, resumeText }),
-      });
-      if (mode === 'resume-review') setReview(res);
-      else setQuestions(res.questions || []);
+      if (mode === 'resume-review') {
+        const res = await requestResumeReview(resumeText);
+        setReview(res);
+        setStatusMessage('Resume feedback ready.');
+      } else {
+        const res = await requestMockInterview(resumeText);
+        setQuestions(res.questions || []);
+        setStatusMessage('Mock interview questions ready.');
+      }
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to run profile AI.'));
     } finally {
       setLoading(null);
     }
@@ -43,22 +102,38 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <label className="block text-sm font-semibold text-slate-900 dark:text-white">Resume / Profile Draft</label>
+        <label htmlFor="profile-resume-draft" className="block text-sm font-semibold text-slate-900 dark:text-white">
+          Resume / Profile Draft
+        </label>
         <textarea
+          id="profile-resume-draft"
           value={resumeText}
           onChange={(e) => setResumeText(e.target.value)}
           rows={6}
           placeholder="Paste your resume text, project bullets, or LinkedIn summary here..."
           className="mt-2 w-full rounded-lg border border-slate-300 bg-transparent p-3 text-sm dark:border-slate-700"
         />
+        {statusMessage && (
+          <p role="status" aria-live="polite" className="mt-2 text-xs font-medium text-teal-700 dark:text-teal-300">
+            {statusMessage}
+          </p>
+        )}
+        {error && (
+          <p role="alert" aria-live="assertive" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-3">
           <button
+            type="button"
             onClick={handleSaveDraft}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white dark:bg-slate-700"
+            disabled={savingDraft}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-slate-700"
           >
-            Save Draft
+            {savingDraft ? 'Saving...' : 'Save Draft'}
           </button>
           <button
+            type="button"
             onClick={() => runAI('resume-review')}
             disabled={loading !== null}
             className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
@@ -67,9 +142,10 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
             Review Resume
           </button>
           <button
+            type="button"
             onClick={() => runAI('mock-interview')}
             disabled={loading !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+            className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
           >
             {loading === 'interview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
             Generate Mock Interview

@@ -1,7 +1,27 @@
 import React, { useState } from 'react';
 import { Code2, ExternalLink } from 'lucide-react';
 import { ProjectItem, StudentMemory } from '../shared/types';
-import { saveMemory } from '../lib/api';
+import { getErrorMessage, saveMemory } from '../lib/api';
+
+export async function updateProjectStatus(
+  memory: StudentMemory,
+  id: string,
+  status: ProjectItem['status']
+): Promise<StudentMemory> {
+  const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, status } : p));
+  return saveMemory({ projects: nextProjects }, memory.revision);
+}
+
+export async function saveProjectGithubUrl(
+  memory: StudentMemory,
+  id: string,
+  rawUrl: string
+): Promise<StudentMemory | null> {
+  const url = rawUrl.trim();
+  if (!url) return null;
+  const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, githubUrl: url } : p));
+  return saveMemory({ projects: nextProjects }, memory.revision);
+}
 
 interface Props {
   memory: StudentMemory;
@@ -10,19 +30,45 @@ interface Props {
 
 export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [repoInputs, setRepoInputs] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [error, setError] = useState('');
 
   const updateStatus = async (id: string, status: ProjectItem['status']) => {
-    const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, status } : p));
-    const saved = await saveMemory({ projects: nextProjects }, memory.revision);
-    onUpdate(saved);
+    if (savingId) return;
+    setSavingId(id);
+    setError('');
+    setStatusMessage('Updating project status...');
+    try {
+      const saved = await updateProjectStatus(memory, id, status);
+      onUpdate(saved);
+      setStatusMessage('Project status updated.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to update project status.'));
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const saveGithub = async (id: string) => {
-    const url = (repoInputs[id] || '').trim();
-    if (!url) return;
-    const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, githubUrl: url } : p));
-    const saved = await saveMemory({ projects: nextProjects }, memory.revision);
-    onUpdate(saved);
+    const rawUrl = repoInputs[id] || '';
+    if (!rawUrl.trim() || savingId) return;
+    setSavingId(id);
+    setError('');
+    setStatusMessage('Saving repository link...');
+    try {
+      const saved = await saveProjectGithubUrl(memory, id, rawUrl);
+      if (saved) {
+        onUpdate(saved);
+        setStatusMessage('Repository link saved.');
+      }
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to save repository link.'));
+    } finally {
+      setSavingId(null);
+    }
   };
 
   return (
@@ -33,6 +79,17 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
           Skill-matched portfolio projects. Completing projects updates your Career Readiness score.
         </p>
       </div>
+
+      {statusMessage && (
+        <p role="status" aria-live="polite" className="text-xs font-medium text-teal-700 dark:text-teal-300">
+          {statusMessage}
+        </p>
+      )}
+      {error && (
+        <p role="alert" aria-live="assertive" className="text-xs font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
 
       {memory.projects.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
@@ -69,8 +126,10 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                   {(['Suggested', 'In Progress', 'Completed'] as const).map((st) => (
                     <button
                       key={st}
+                      type="button"
+                      disabled={savingId === p.id}
                       onClick={() => updateStatus(p.id, st)}
-                      className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                      className={`rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-60 ${
                         p.status === st
                           ? 'bg-indigo-600 text-white'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -83,14 +142,17 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
 
                 <div className="flex items-center gap-2">
                   <input
+                    aria-label={`GitHub repository URL for ${p.title}`}
                     value={repoInputs[p.id] ?? p.githubUrl ?? ''}
                     onChange={(e) => setRepoInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
                     placeholder="https://github.com/username/repo"
                     className="flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-1.5 text-xs dark:border-slate-700"
                   />
                   <button
+                    type="button"
+                    disabled={savingId === p.id}
                     onClick={() => saveGithub(p.id)}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-slate-700"
+                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 dark:bg-slate-700"
                   >
                     Link Repo
                   </button>

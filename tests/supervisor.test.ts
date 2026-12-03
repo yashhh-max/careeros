@@ -2,6 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyMemory } from '../src/shared/types';
 import { calculateReadiness } from '../src/lib/readiness';
 import { sanitizeModelJSON } from '../server/services/gemini';
+import {
+  DiscoverResponseSchema,
+  JobAnalyzeResponseSchema,
+  LearningQuizResponseSchema,
+  MockInterviewResponseSchema,
+  OpportunityAnalyzeResponseSchema,
+  ResumeReviewResponseSchema,
+  SelectCareerResponseSchema,
+  SupervisorResponseSchema,
+} from '../server/services/aiContracts';
 
 vi.mock('../server/services/gemini.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../server/services/gemini.js')>();
@@ -146,5 +156,137 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
     expect(parsed.reply).toBe('Note: undefined behaviour is fine');
     expect(parsed.proposedChanges.dailyMinutes).toBeNull();
     expect(parsed.proposedChanges.weeklyPlan).toBeNull();
+  });
+
+  it('enforces generated weeklyPlan constraints at model boundary while preserving valid weekday strings', async () => {
+    const mem = createEmptyMemory('sup-boundary');
+    mem.profile.selectedCareer = 'AI Engineer';
+
+    // Invalid weekday rejected
+    mockGenerate.mockResolvedValueOnce({
+      roadmap: [{ id: 'm1', title: 'M', horizon: 'Short-Term', description: 'D', prerequisites: [], skillsGained: [], completed: false }],
+      targetSkills: ['Python'],
+      learningTasks: [{ id: 't1', title: 'T', skill: 'Python', estimatedMinutes: 20, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false }],
+      projects: [{ id: 'p1', title: 'P', difficulty: 'Beginner', techStack: ['Python'], objectives: ['Build'], milestones: [], estimatedHours: 5, status: 'Suggested' }],
+      weeklyPlan: [{ id: 'w1', day: 'Funday', focus: 'Invalid day', minutes: 20, module: 'Learning', completed: false }],
+    });
+    await expect(generateRoadmapAndPlan(mem)).rejects.toThrow('invalid roadmap structure');
+
+    // Explicit completed: true rejected on generated weeklyPlan
+    mockGenerate.mockResolvedValueOnce({
+      reply: 'Updated schedule',
+      routedRole: 'Weekly Planning',
+      nextBestAction: 'Start Monday drill',
+      proposedChanges: {
+        dailyMinutes: 30,
+        weeklyPlan: [{ id: 'w1', day: 'Monday', focus: 'Drill', minutes: 20, module: 'Learning', completed: true }],
+      },
+    });
+    await expect(runSupervisor(mem, 'Adjust schedule')).rejects.toThrow('invalid response structure');
+
+    // Valid weekday strings like "Monday" and "Tue" are preserved as-is
+    mockGenerate.mockResolvedValueOnce({
+      reply: 'Updated schedule',
+      routedRole: 'Weekly Planning',
+      nextBestAction: 'Start Monday drill',
+      proposedChanges: {
+        dailyMinutes: 30,
+        weeklyPlan: [
+          { id: 'w1', day: 'Monday', focus: 'Drill', minutes: 15, module: 'Learning', completed: false },
+          { id: 'w2', day: 'Tue', focus: 'Lab', minutes: 30, module: 'Projects' },
+        ],
+      },
+    });
+    const res = await runSupervisor(mem, 'Adjust schedule');
+    expect(res.proposedChanges?.weeklyPlan?.map((w) => w.day)).toEqual(['Monday', 'Tue']);
+    expect(res.proposedChanges?.weeklyPlan?.every((w) => w.completed === false)).toBe(true);
+  });
+
+  it('validates all eight AI result contracts', () => {
+    expect(
+      DiscoverResponseSchema.safeParse({
+        recommendations: [
+          {
+            id: 'r1',
+            title: 'ML Engineer',
+            suitability: 'Strong fit',
+            matchingInterests: ['AI'],
+            requiredQualifications: ['B.S.'],
+            essentialSkills: ['Python'],
+            challenges: ['Math'],
+            firstSteps: ['Build model'],
+            alternativePaths: ['Data Engineer'],
+          },
+        ],
+      }).success
+    ).toBe(true);
+
+    expect(
+      SelectCareerResponseSchema.safeParse({
+        roadmap: [{ id: 'm1', title: 'M', horizon: 'Short-Term', description: 'D', prerequisites: [], skillsGained: ['TS'], completed: false }],
+        targetSkills: ['TS'],
+        learningTasks: [{ id: 't1', title: 'T', skill: 'TS', estimatedMinutes: 20, resourceTitle: 'TS', resourceUrl: 'https://www.typescriptlang.org', completed: false }],
+        projects: [{ id: 'p1', title: 'P', difficulty: 'Beginner', techStack: ['TS'], objectives: ['Build'], milestones: [], estimatedHours: 5, status: 'Suggested' }],
+        weeklyPlan: [{ id: 'w1', day: 'Mon', focus: 'Study', minutes: 30, module: 'Learning', completed: false }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      LearningQuizResponseSchema.safeParse({
+        questions: [
+          { question: 'Q1', options: ['A', 'B'], answerIndex: 0, explanation: 'Because A' },
+          { question: 'Q2', options: ['A', 'B'], answerIndex: 1, explanation: 'Because B' },
+          { question: 'Q3', options: ['A', 'B'], answerIndex: 0, explanation: 'Because A' },
+        ],
+      }).success
+    ).toBe(true);
+
+    expect(
+      OpportunityAnalyzeResponseSchema.safeParse({
+        title: 'Hackathon',
+        category: 'Hackathon',
+        organizer: 'Org',
+        deadline: 'Check source',
+        eligibility: 'Students',
+        relevanceReason: 'Relevant',
+      }).success
+    ).toBe(true);
+
+    expect(
+      ResumeReviewResponseSchema.safeParse({
+        summary: 'Good',
+        strengths: ['TS'],
+        improvements: ['Metrics'],
+        improvedBullets: ['Built X'],
+      }).success
+    ).toBe(true);
+
+    expect(
+      MockInterviewResponseSchema.safeParse({
+        questions: [
+          { question: 'Q1', focusArea: 'TS', whatGoodLooksLike: 'Clear' },
+          { question: 'Q2', focusArea: 'API', whatGoodLooksLike: 'REST' },
+          { question: 'Q3', focusArea: 'DB', whatGoodLooksLike: 'Indexes' },
+          { question: 'Q4', focusArea: 'Testing', whatGoodLooksLike: 'Unit tests' },
+        ],
+      }).success
+    ).toBe(true);
+
+    expect(
+      JobAnalyzeResponseSchema.safeParse({
+        matchingSkills: ['TS'],
+        missingSkills: ['Go'],
+        prepSteps: ['Learn Go'],
+      }).success
+    ).toBe(true);
+
+    expect(
+      SupervisorResponseSchema.safeParse({
+        reply: 'Hello',
+        routedRole: 'Career Discovery',
+        nextBestAction: 'Update profile',
+        proposedChanges: null,
+      }).success
+    ).toBe(true);
   });
 });

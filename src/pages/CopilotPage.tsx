@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, Check, Loader2, Send } from 'lucide-react';
 import { StudentMemory, WeeklyPlanItem } from '../shared/types';
-import { acceptAcknowledgedMemory, apiFetch } from '../lib/api';
+import { acceptAcknowledgedMemory, apiFetch, getErrorMessage } from '../lib/api';
+
+export async function applyCopilotProposal(proposalId: string, expectedRevision: number) {
+  return apiFetch<{ memory: StudentMemory; alreadyApplied?: boolean }>('/api/supervisor/apply', {
+    method: 'POST',
+    body: JSON.stringify({ proposalId, expectedRevision }),
+  });
+}
 
 interface Props {
   memory: StudentMemory;
@@ -124,7 +131,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
       }
     } catch (err) {
       setStatusMessage('');
-      setError(err instanceof Error ? err.message : 'Supervisor request failed');
+      setError(getErrorMessage(err, 'Supervisor request failed'));
     } finally {
       setLoading(false);
     }
@@ -136,13 +143,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
     setError('');
     setStatusMessage('Applying proposed plan to shared state...');
     try {
-      const res = await apiFetch<{ memory: StudentMemory; alreadyApplied?: boolean }>('/api/supervisor/apply', {
-        method: 'POST',
-        body: JSON.stringify({
-          proposalId: proposal.proposalId,
-          expectedRevision: proposal.baseRevision,
-        }),
-      });
+      const res = await applyCopilotProposal(proposal.proposalId, proposal.baseRevision);
       const accepted = acceptAcknowledgedMemory(res.memory);
       if (accepted) {
         onUpdate(accepted);
@@ -155,7 +156,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
       );
     } catch (err) {
       setStatusMessage('');
-      setError(err instanceof Error ? err.message : 'Failed to apply proposal');
+      setError(getErrorMessage(err, 'Failed to apply proposal'));
     } finally {
       setApplying(false);
     }

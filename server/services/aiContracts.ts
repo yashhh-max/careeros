@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GeneratedWeeklyPlanItemSchema } from './adaptivePlan.js';
 
 const SafeHttpUrl = z
   .string()
@@ -85,19 +86,7 @@ export const SelectCareerResponseSchema = z.object({
     )
     .min(1)
     .max(10),
-  weeklyPlan: z
-    .array(
-      z.object({
-        id: z.string().trim().min(1),
-        day: z.string().trim().min(1),
-        focus: z.string().trim().min(1),
-        minutes: z.number().int().min(1).max(600),
-        module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
-        completed: z.literal(false).default(false),
-      })
-    )
-    .min(1)
-    .max(7),
+  weeklyPlan: z.array(GeneratedWeeklyPlanItemSchema).min(1).max(7),
 });
 
 export const LearningQuizResponseSchema = z.object({
@@ -158,20 +147,7 @@ export const SupervisorResponseSchema = z.object({
   proposedChanges: z
     .object({
       dailyMinutes: z.number().int().min(10).max(600).nullable().optional(),
-      weeklyPlan: z
-        .array(
-          z.object({
-            id: z.string().trim().min(1),
-            day: z.string().trim().min(1),
-            focus: z.string().trim().min(1),
-            minutes: z.number().int().min(1).max(600),
-            module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
-            completed: z.literal(false).default(false),
-          })
-        )
-        .max(7)
-        .nullable()
-        .optional(),
+      weeklyPlan: z.array(GeneratedWeeklyPlanItemSchema).max(7).nullable().optional(),
       roadmapAdjustmentNote: z.string().nullable().optional(),
     })
     .nullable()

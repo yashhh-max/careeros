@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Compass, Loader2, Sparkles } from 'lucide-react';
 import { EducationStage, StudentMemory } from '../shared/types';
-import { apiFetch } from '../lib/api';
+import { apiFetch, getErrorMessage } from '../lib/api';
 
 const STAGES: EducationStage[] = [
   'Class 10',
@@ -51,7 +51,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
       });
       onUpdate(res.memory);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate recommendations');
+      setError(getErrorMessage(err, 'Failed to generate recommendations'));
     } finally {
       setLoading(false);
     }
@@ -68,7 +68,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
       onUpdate(res.memory);
       onGoRoadmap();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate roadmap');
+      setError(getErrorMessage(err, 'Failed to generate roadmap'));
     } finally {
       setSelecting(null);
     }
@@ -85,8 +85,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
 
       <form onSubmit={handleDiscover} className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Your Name</label>
+          <label htmlFor="discover-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Your Name</label>
           <input
+            id="discover-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
@@ -94,8 +95,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Education Stage</label>
+          <label htmlFor="discover-stage" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Education Stage</label>
           <select
+            id="discover-stage"
             value={stage}
             onChange={(e) => setStage(e.target.value as EducationStage)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
@@ -106,8 +108,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Interests (comma-separated)</label>
+          <label htmlFor="discover-interests" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Interests (comma-separated)</label>
           <input
+            id="discover-interests"
             value={interests}
             onChange={(e) => setInterests(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
@@ -115,8 +118,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Strengths (comma-separated)</label>
+          <label htmlFor="discover-strengths" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Strengths (comma-separated)</label>
           <input
+            id="discover-strengths"
             value={strengths}
             onChange={(e) => setStrengths(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
@@ -124,8 +128,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Skills (comma-separated)</label>
+          <label htmlFor="discover-skills" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Skills (comma-separated)</label>
           <input
+            id="discover-skills"
             value={skills}
             onChange={(e) => setSkills(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
@@ -133,8 +138,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Daily Learning Time (minutes)</label>
+          <label htmlFor="discover-daily-minutes" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Daily Learning Time (minutes)</label>
           <input
+            id="discover-daily-minutes"
             type="number"
             min={15}
             max={480}
@@ -144,8 +150,9 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Career Aspirations / Goals</label>
+          <label htmlFor="discover-aspirations" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Career Aspirations / Goals</label>
           <input
+            id="discover-aspirations"
             value={aspirations}
             onChange={(e) => setAspirations(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
@@ -153,7 +160,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           />
         </div>
         <div className="sm:col-span-2 flex items-center justify-between">
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" aria-live="assertive" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <button
             type="submit"
             disabled={loading}

@@ -1,18 +1,38 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Circle, Map } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
-import { saveMemory } from '../lib/api';
+import { getErrorMessage, saveMemory } from '../lib/api';
 
 interface Props {
   memory: StudentMemory;
   onUpdate: (m: StudentMemory) => void;
 }
 
+export async function toggleRoadmapMilestone(memory: StudentMemory, id: string): Promise<StudentMemory> {
+  const nextRoadmap = memory.roadmap.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m));
+  return saveMemory({ roadmap: nextRoadmap }, memory.revision);
+}
+
 export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [error, setError] = useState('');
+
   const toggleMilestone = async (id: string) => {
-    const nextRoadmap = memory.roadmap.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m));
-    const saved = await saveMemory({ roadmap: nextRoadmap }, memory.revision);
-    onUpdate(saved);
+    if (savingId) return;
+    setSavingId(id);
+    setError('');
+    setStatusMessage('Saving milestone...');
+    try {
+      const saved = await toggleRoadmapMilestone(memory, id);
+      onUpdate(saved);
+      setStatusMessage('Milestone progress saved.');
+    } catch (err) {
+      setStatusMessage('');
+      setError(getErrorMessage(err, 'Failed to save milestone progress.'));
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const horizons: ('Short-Term' | 'Medium-Term' | 'Long-Term')[] = ['Short-Term', 'Medium-Term', 'Long-Term'];
@@ -27,6 +47,17 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
             : 'Select a career in Discover to generate your personalized roadmap.'}
         </p>
       </div>
+
+      {statusMessage && (
+        <p role="status" aria-live="polite" className="text-xs font-medium text-teal-700 dark:text-teal-300">
+          {statusMessage}
+        </p>
+      )}
+      {error && (
+        <p role="alert" aria-live="assertive" className="text-xs font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
 
       {memory.roadmap.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
