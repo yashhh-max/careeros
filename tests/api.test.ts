@@ -35,7 +35,6 @@ describe('CareerOS API', () => {
     const body = (await res.json()) as { status: string; timestamp: string; gemini: unknown };
     expect(body.status).toBe('ok');
     expect(typeof body.timestamp).toBe('string');
-    expect(body.gemini).toBeDefined();
   });
 
   it('supports memory persistence, session isolation, and reset via /api/memory', async () => {

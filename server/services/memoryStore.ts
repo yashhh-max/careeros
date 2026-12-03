@@ -38,7 +38,9 @@ export function saveMemory(memory: StudentMemory): StudentMemory {
   memory.sessionId = sid;
   memory.updatedAt = new Date().toISOString();
   const filePath = path.join(DATA_DIR, `${sid}.json`);
-  fs.writeFileSync(filePath, JSON.stringify(memory, null, 2), 'utf-8');
+  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(memory, null, 2), 'utf-8');
+  fs.renameSync(tmpPath, filePath);
   return memory;
 }
 

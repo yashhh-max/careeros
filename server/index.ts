@@ -89,8 +89,16 @@ app.use(
   aiRateLimiter
 );
 
-// Health check
-app.get('/api/health', async (_req, res) => {
+// Cheap liveness health check (zero Gemini calls)
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Separate AI connectivity diagnostic endpoint
+app.get('/api/health/ai', async (_req, res) => {
   const gemini = await checkGeminiHealth();
   res.json({
     status: 'ok',

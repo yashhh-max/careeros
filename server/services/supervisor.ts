@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   CareerRecommendation,
   LearningTask,
@@ -7,6 +8,32 @@ import {
   WeeklyPlanItem,
 } from '../../src/shared/types.js';
 import { generateStructuredJSON } from './gemini.js';
+
+const SupervisorResponseSchema = z.object({
+  reply: z.string().min(1),
+  routedRole: z.string().min(1),
+  nextBestAction: z.string().min(1),
+  proposedChanges: z
+    .object({
+      dailyMinutes: z.number().min(10).max(600).nullable().optional(),
+      weeklyPlan: z
+        .array(
+          z.object({
+            id: z.string(),
+            day: z.string(),
+            focus: z.string(),
+            minutes: z.number().min(0).max(600),
+            module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
+            completed: z.boolean().default(false),
+          })
+        )
+        .nullable()
+        .optional(),
+      roadmapAdjustmentNote: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+});
 
 export async function generateCareerRecommendations(memory: StudentMemory): Promise<CareerRecommendation[]> {
   const sys = `You are the CareerOS Career Discovery Agent.
