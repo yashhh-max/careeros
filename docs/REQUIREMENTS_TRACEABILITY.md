@@ -1,0 +1,14 @@
+# CareerOS Requirements Traceability Matrix
+
+This document maps all 8 CareerOS modules to their backend API endpoints, frontend pages/libraries, and automated Vitest verification coverage.
+
+| Module | Capability | Backend / Core Implementation | Frontend Implementation | Automated Test Coverage |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Career Discovery** | Profile intake, AI career recommendations, career selection & plan seeding | `POST /api/discover`, `POST /api/select-career` (`server/index.ts`, `server/services/supervisor.ts`) | `src/pages/DiscoverPage.tsx`, `src/lib/api.ts` | `tests/api.test.ts` (invalid profile 400, invalid career selection 502) |
+| **2. Roadmap & Readiness** | Multi-horizon roadmap milestones and deterministic readiness scoring | `src/shared/types.ts`, `src/lib/readiness.ts` | `src/pages/RoadmapPage.tsx`, `src/pages/OverviewPage.tsx` | `tests/readiness.test.ts` (empty memory = 0, populated milestones/tasks/profile > 40) |
+| **3. Learning & Practice Quiz** | Skill-targeted AI multiple-choice practice quiz generation | `POST /api/learning/quiz` (`server/index.ts`, `server/services/gemini.ts`) | `src/pages/LearningPage.tsx`, `src/lib/api.ts` | `tests/api.test.ts` (empty skill validation 502) |
+| **4. Projects & Weekly Plan** | Project tracking and weekly execution plan persistence | `PUT /api/memory`, `server/services/memoryStore.ts` | `src/pages/ProjectsPage.tsx`, `src/pages/OverviewPage.tsx` | `tests/memoryStore.test.ts` (persistence & isolation), `tests/api.test.ts` (`/api/memory` CRUD) |
+| **5. Opportunity Analyzer** | Untrusted opportunity text/URL analysis and bookmarking | `POST /api/opportunities/analyze` (`server/index.ts`, `server/services/gemini.ts`) | `src/pages/OpportunitiesPage.tsx`, `src/lib/api.ts` | `tests/api.test.ts` (short/invalid text validation 502) |
+| **6. Professional Identity** | Resume review and role-specific mock interview generation | `POST /api/profile/ai` (`server/index.ts`, `server/services/gemini.ts`) | `src/pages/ProfilePage.tsx`, `src/lib/api.ts` | `tests/api.test.ts` (invalid mode validation 502) |
+| **7. Job Description Analyzer** | JD skill-gap matching and application tracking | `POST /api/jobs/analyze` (`server/index.ts`, `server/services/gemini.ts`) | `src/pages/JobsPage.tsx`, `src/lib/api.ts` | `tests/api.test.ts` (short JD validation 502) |
+| **8. Central AI Supervisor & Memory** | Context-aware copilot, session-isolated persistence, reset, and health check | `POST /api/supervisor`, `GET/PUT/DELETE /api/memory`, `GET /api/health` (`server/index.ts`, `server/services/memoryStore.ts`) | `src/pages/CopilotPage.tsx`, `src/pages/SettingsPage.tsx`, `src/components/Sidebar.tsx` | `tests/memoryStore.test.ts` (5 tests: persistence, isolation, reset, path sanitization, corrupt JSON recovery), `tests/api.test.ts` (health, memory CRUD, supervisor validation) |

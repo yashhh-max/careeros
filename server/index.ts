@@ -33,10 +33,37 @@ app.get('/api/memory', (req, res) => {
   res.json(getMemory(sid));
 });
 
+const MemoryPatchSchema = z
+  .object({
+    profile: StudentProfileSchema.partial().optional(),
+    recommendations: z.array(z.any()).max(50).optional(),
+    roadmap: z.array(z.any()).max(100).optional(),
+    targetSkills: z.array(z.string().max(120)).max(100).optional(),
+    learningTasks: z.array(z.any()).max(100).optional(),
+    projects: z.array(z.any()).max(100).optional(),
+    opportunities: z.array(z.any()).max(100).optional(),
+    applications: z.array(z.any()).max(100).optional(),
+    weeklyPlan: z.array(z.any()).max(30).optional(),
+    resumeDraft: z.string().max(20000).optional(),
+    recentInteractions: z.array(z.any()).max(50).optional(),
+  })
+  .strict();
+
 app.put('/api/memory', (req, res) => {
   const sid = req.header('x-session-id');
+  const parsed = MemoryPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid memory payload', details: parsed.error.flatten() });
+    return;
+  }
   const current = getMemory(sid);
-  const updated = { ...current, ...req.body, sessionId: current.sessionId };
+  const { profile, ...rest } = parsed.data;
+  const updated = {
+    ...current,
+    ...rest,
+    ...(profile ? { profile: { ...current.profile, ...profile } } : {}),
+    sessionId: current.sessionId,
+  };
   res.json(saveMemory(updated));
 });
 
@@ -200,7 +227,12 @@ app.post('/api/supervisor', async (req, res) => {
   try {
     const sid = req.header('x-session-id');
     const memory = getMemory(sid);
-    const { message } = z.object({ message: z.string().min(1).max(2000) }).parse(req.body);
+    const parsed = z.object({ message: z.string().min(1).max(2000) }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid supervisor message', details: parsed.error.flatten() });
+      return;
+    }
+    const { message } = parsed.data;
     const result = await runSupervisor(memory, message);
     memory.recentInteractions = [
       ...memory.recentInteractions.slice(-8),
@@ -223,6 +255,6 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`CareerOS server listening on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`CareerOS server listening on http://0.0.0.0:${PORT}`);
 });

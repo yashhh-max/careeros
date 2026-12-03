@@ -1,0 +1,63 @@
+{
+  "sessionId": "qa-discover-test",
+  "profile": {
+    "name": "Student",
+    "stage": "UG 2nd Year",
+    "interests": [],
+    "strengths": [],
+    "currentSkills": [],
+    "aspirations": "",
+    "dailyMinutes": 90,
+    "learningStyle": "Mixed",
+    "selectedCareer": "",
+    "summaryBio": ""
+  },
+  "recommendations": [],
+  "roadmap": [],
+  "targetSkills": [],
+  "learningTasks": [],
+  "projects": [],
+  "opportunities": [
+    {
+      "id": "opp-gsoc",
+      "title": "Google Summer of Code (GSoC)",
+      "category": "Fellowship",
+      "organizer": "Google Open Source",
+      "deadline": "Annual (March–April)",
+      "eligibility": "University students & open-source beginners (18+)",
+      "relevanceReason": "Builds real-world open-source engineering credentials.",
+      "sourceUrl": "https://summerofcode.withgoogle.com/",
+      "verifiedStatus": "Curated Verified Source",
+      "bookmarked": false
+    },
+    {
+      "id": "opp-sih",
+      "title": "Smart India Hackathon (SIH)",
+      "category": "Hackathon",
+      "organizer": "Ministry of Education, India",
+      "deadline": "Annual (Aug–Sep)",
+      "eligibility": "Indian college students",
+      "relevanceReason": "National-scale problem solving & team showcase.",
+      "sourceUrl": "https://www.sih.gov.in/",
+      "verifiedStatus": "Curated Verified Source",
+      "bookmarked": false
+    },
+    {
+      "id": "opp-mlh",
+      "title": "Major League Hacking (MLH) Season",
+      "category": "Hackathon",
+      "organizer": "MLH",
+      "deadline": "Rolling Weekend Events",
+      "eligibility": "Students globally",
+      "relevanceReason": "Fast portfolio building & mentor feedback.",
+      "sourceUrl": "https://mlh.io/seasons/2026/events",
+      "verifiedStatus": "Curated Verified Source",
+      "bookmarked": false
+    }
+  ],
+  "resumeDraft": "",
+  "applications": [],
+  "weeklyPlan": [],
+  "recentInteractions": [],
+  "updatedAt": "2026-12-03T05:02:14.461Z"
+}
