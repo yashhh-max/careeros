@@ -1,4 +1,7 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+if (!process.env.VITEST) {
+  dotenv.config({ override: true });
+}
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';

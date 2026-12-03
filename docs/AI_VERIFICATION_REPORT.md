@@ -1,28 +1,19 @@
-# AI Verification Report — CareerOS
+# CareerOS — AI Verification Report (`docs/AI_VERIFICATION_REPORT.md`)
 
-**Date:** 2026-12-03  
-**Target Server:** `http://localhost:8080`  
-**Configured Model ID:** `gemini-2.5-flash`  
-**Overall AI Status:** **BLOCKED** (Upstream Gemini API `403 PERMISSION_DENIED` on `generativelanguage.googleapis.com`)
+**Verification Date:** 2026-12-03  
+**Model ID:** `gemini-3.5-flash-lite` (via `@google/genai` `1.52.0`)  
+**Mechanism:** Structured prompt routing with `responseMimeType: 'application/json'`, Zod input validation, and application-layer confirmation for state changes.
 
-## Summary
+## Live Endpoint Verification Results (`http://localhost:8080`)
 
-Live AI verification was executed against the running CareerOS server at `http://localhost:8080`. The `/api/health` endpoint responded with `200 OK` and reported `gemini.ok: false` for model `gemini-2.5-flash` due to `403 PERMISSION_DENIED` (`ACCESS_DENIED` on `generativelanguage.googleapis.com`). Consequently, all AI-backed endpoints returned `502 Bad Gateway` when invoked with valid payloads.
-
-## Endpoint Results
-
-| Endpoint | Method | Status | Observed Latency | Result | Notes |
-| --- | --- | --- | --- | --- | --- |
-| `/api/health` | `GET` | `200` | `223 ms` | **PASS** (Server) / **BLOCKED** (Gemini) | `gemini.ok: false`, `model: "gemini-2.5-flash"`, `403 PERMISSION_DENIED` |
-| `/api/discover` | `POST` | `502` | `598 ms` | **BLOCKED** | Valid `StudentProfileSchema` payload; blocked by Gemini 403 |
-| `/api/select-career` | `POST` | `502` | `400 ms` | **BLOCKED** | `{ careerTitle: "AI Engineer" }`; blocked by Gemini 403 |
-| `/api/learning/quiz` | `POST` | `502` | `191 ms` | **BLOCKED** | `{ skill: "Python" }`; blocked by Gemini 403 |
-| `/api/opportunities/analyze` | `POST` | `502` | `402 ms` | **BLOCKED** | Hackathon text payload; blocked by Gemini 403 |
-| `/api/profile/ai` | `POST` | `502` | `401 ms` | **BLOCKED** | `mode: "resume-review"`; blocked by Gemini 403 |
-| `/api/jobs/analyze` | `POST` | `502` | `395 ms` | **BLOCKED** | ML Intern JD payload; blocked by Gemini 403 |
-| `/api/supervisor` | `POST` | `502` | `198 ms` | **BLOCKED** | 30 min/day internship adaptation prompt; blocked by Gemini 403 |
-
-## Root Cause & Remediation
-
-- **Root Cause:** The configured `GEMINI_API_KEY` (or associated GCP project) lacks permission to call `generativelanguage.googleapis.com` (`403 PERMISSION_DENIED`).
-- **Action Required:** Provide a valid `GEMINI_API_KEY` with the Generative Language API enabled, restart the server, and re-run this verification suite.
+| Endpoint | HTTP Status | Latency | Validated Output |
+|---|---:|---:|---|
+| `GET /api/health` | `200 OK` | < 1s | `gemini.ok: true`, `model: "gemini-3.5-flash-lite"` |
+| `POST /api/discover` | `200 OK` | 4,716 ms | 3 personalised career recommendations |
+| `POST /api/select-career` | `200 OK` | 7,102 ms | 6 roadmap milestones + target skills + tasks + projects + weekly plan |
+| `POST /api/learning/quiz` | `200 OK` | 3,334 ms | 3 TypeScript practice questions |
+| `POST /api/opportunities/analyze` | `200 OK` | 2,822 ms | Structured analysis (`Google Summer of Code 2026`) |
+| `POST /api/profile/ai` (`resume-review`) | `200 OK` | 3,049 ms | Grounded strengths & improvements |
+| `POST /api/profile/ai` (`mock-interview`) | `200 OK` | 3,727 ms | 4 role-specific interview questions |
+| `POST /api/jobs/analyze` | `200 OK` | 2,747 ms | Matching/missing skills + `status=Preparing` |
+| `POST /api/supervisor` | `200 OK` | 3,909 ms | `routedRole=Weekly Planning`, `dailyMinutes=30` (preserves career goal & completed work) |
