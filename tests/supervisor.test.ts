@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyMemory } from '../src/shared/types';
 import { calculateReadiness } from '../src/lib/readiness';
 import { sanitizeModelJSON } from '../server/services/gemini';
@@ -13,26 +13,32 @@ import {
   SupervisorResponseSchema,
 } from '../server/services/aiContracts';
 
-vi.mock('../server/services/gemini.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../server/services/gemini.js')>();
-  return {
-    ...actual,
-    generateStructuredJSON: vi.fn(),
-  };
-});
+const mockGenerateContent = vi.fn();
 
-import { generateStructuredJSON } from '../server/services/gemini.js';
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn(() => ({
+    models: {
+      generateContent: mockGenerateContent,
+    },
+  })),
+}));
+
 import {
   generateCareerRecommendations,
   generateRoadmapAndPlan,
   runSupervisor,
 } from '../server/services/supervisor';
 
-const mockGenerate = vi.mocked(generateStructuredJSON);
-
 describe('Supervisor & Adaptive Planning Contracts', () => {
+  const origKey = process.env.GOOGLE_API_KEY;
+
   beforeEach(() => {
-    mockGenerate.mockReset();
+    process.env.GOOGLE_API_KEY = 'test-key-for-unit-tests';
+    mockGenerateContent.mockReset();
+  });
+
+  afterEach(() => {
+    process.env.GOOGLE_API_KEY = origKey;
   });
 
   it('generateCareerRecommendations returns recommendations from Gemini response', async () => {
@@ -40,26 +46,28 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
     mem.profile.stage = 'UG 3rd Year';
     mem.profile.interests = ['AI', 'Systems'];
 
-    mockGenerate.mockResolvedValueOnce({
-      recommendations: [
-        {
-          id: 'rec-1',
-          title: 'AI Systems Engineer',
-          suitability: 'High match for systems and AI interests',
-          matchingInterests: ['AI', 'Systems'],
-          requiredQualifications: ['B.S. in CS or equivalent'],
-          essentialSkills: ['Python', 'TypeScript'],
-          challenges: ['Rapidly evolving tooling'],
-          firstSteps: ['Build an LLM evaluation harness'],
-          alternativePaths: ['MLOps Engineer'],
-        },
-      ],
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        recommendations: [
+          {
+            id: 'rec-1',
+            title: 'AI Systems Engineer',
+            suitability: 'High match for systems and AI interests',
+            matchingInterests: ['AI', 'Systems'],
+            requiredQualifications: ['B.S. in CS or equivalent'],
+            essentialSkills: ['Python', 'TypeScript'],
+            challenges: ['Rapidly evolving tooling'],
+            firstSteps: ['Build an LLM evaluation harness'],
+            alternativePaths: ['MLOps Engineer'],
+          },
+        ],
+      }),
     });
 
     const recs = await generateCareerRecommendations(mem);
     expect(recs).toHaveLength(1);
     expect(recs[0].title).toBe('AI Systems Engineer');
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
   });
 
   it('generateRoadmapAndPlan preserves completed milestones', async () => {
@@ -86,28 +94,30 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
       },
     ];
 
-    mockGenerate.mockResolvedValueOnce({
-      roadmap: [
-        {
-          id: 'm-new',
-          title: 'Build RAG Pipeline',
-          horizon: 'Medium-Term',
-          description: 'New milestone',
-          prerequisites: [],
-          skillsGained: ['RAG'],
-          completed: false,
-        },
-      ],
-      targetSkills: ['Python', 'RAG'],
-      learningTasks: [
-        { id: 't1', title: 'Learn RAG', skill: 'RAG', estimatedMinutes: 30, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false },
-      ],
-      projects: [
-        { id: 'p1', title: 'RAG Bot', difficulty: 'Intermediate', techStack: ['Python'], objectives: ['Build RAG'], milestones: [], estimatedHours: 10, status: 'Suggested' },
-      ],
-      weeklyPlan: [
-        { id: 'w1', day: 'Mon', focus: 'RAG', minutes: 30, module: 'Learning', completed: false },
-      ],
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        roadmap: [
+          {
+            id: 'm-new',
+            title: 'Build RAG Pipeline',
+            horizon: 'Medium-Term',
+            description: 'New milestone',
+            prerequisites: [],
+            skillsGained: ['RAG'],
+            completed: false,
+          },
+        ],
+        targetSkills: ['Python', 'RAG'],
+        learningTasks: [
+          { id: 't1', title: 'Learn RAG', skill: 'RAG', estimatedMinutes: 30, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false },
+        ],
+        projects: [
+          { id: 'p1', title: 'RAG Bot', difficulty: 'Intermediate', techStack: ['Python'], objectives: ['Build RAG'], milestones: [], estimatedHours: 10, status: 'Suggested' },
+        ],
+        weeklyPlan: [
+          { id: 'w1', day: 'Mon', focus: 'RAG', minutes: 30, module: 'Learning', completed: false },
+        ],
+      }),
     });
 
     const plan = await generateRoadmapAndPlan(mem);
@@ -120,20 +130,22 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
 
   it('runSupervisor returns routed response and proposedChanges', async () => {
     const mem = createEmptyMemory('sup-run');
-    mockGenerate.mockResolvedValueOnce({
-      reply: 'Adjusted your weekly plan to 30 minutes/day.',
-      routedRole: 'Weekly Planning',
-      nextBestAction: 'Complete 15-min Python drill today',
-      proposedChanges: {
-        dailyMinutes: 30,
-        roadmapAdjustmentNote: 'Reduced daily load for exam week',
-      },
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        reply: 'Adjusted your weekly plan to 30 minutes/day.',
+        routedRole: 'Weekly Planning',
+        nextBestAction: 'Complete 15-min Python drill today',
+        proposedChanges: {
+          dailyMinutes: 30,
+          roadmapAdjustmentNote: 'Reduced daily load for exam week',
+        },
+      }),
     });
 
     const res = await runSupervisor(mem, 'I only have 30 min/day during exams');
     expect(res.routedRole).toBe('Weekly Planning');
     expect(res.proposedChanges?.dailyMinutes).toBe(30);
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
   });
 
   it('preserves completed milestones when dailyMinutes is updated', () => {
@@ -163,39 +175,47 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
     mem.profile.selectedCareer = 'AI Engineer';
 
     // Invalid weekday rejected
-    mockGenerate.mockResolvedValueOnce({
-      roadmap: [{ id: 'm1', title: 'M', horizon: 'Short-Term', description: 'D', prerequisites: [], skillsGained: [], completed: false }],
-      targetSkills: ['Python'],
-      learningTasks: [{ id: 't1', title: 'T', skill: 'Python', estimatedMinutes: 20, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false }],
-      projects: [{ id: 'p1', title: 'P', difficulty: 'Beginner', techStack: ['Python'], objectives: ['Build'], milestones: [], estimatedHours: 5, status: 'Suggested' }],
-      weeklyPlan: [{ id: 'w1', day: 'Funday', focus: 'Invalid day', minutes: 20, module: 'Learning', completed: false }],
-    });
+    const invalidWeekdayPayload = {
+      text: JSON.stringify({
+        roadmap: [{ id: 'm1', title: 'M', horizon: 'Short-Term', description: 'D', prerequisites: [], skillsGained: [], completed: false }],
+        targetSkills: ['Python'],
+        learningTasks: [{ id: 't1', title: 'T', skill: 'Python', estimatedMinutes: 20, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false }],
+        projects: [{ id: 'p1', title: 'P', difficulty: 'Beginner', techStack: ['Python'], objectives: ['Build'], milestones: [], estimatedHours: 5, status: 'Suggested' }],
+        weeklyPlan: [{ id: 'w1', day: 'Funday', focus: 'Invalid day', minutes: 20, module: 'Learning', completed: false }],
+      }),
+    };
+    mockGenerateContent.mockResolvedValueOnce(invalidWeekdayPayload).mockResolvedValueOnce(invalidWeekdayPayload);
     await expect(generateRoadmapAndPlan(mem)).rejects.toThrow('invalid roadmap structure');
 
     // Explicit completed: true rejected on generated weeklyPlan
-    mockGenerate.mockResolvedValueOnce({
-      reply: 'Updated schedule',
-      routedRole: 'Weekly Planning',
-      nextBestAction: 'Start Monday drill',
-      proposedChanges: {
-        dailyMinutes: 30,
-        weeklyPlan: [{ id: 'w1', day: 'Monday', focus: 'Drill', minutes: 20, module: 'Learning', completed: true }],
-      },
-    });
+    const invalidCompletedPayload = {
+      text: JSON.stringify({
+        reply: 'Updated schedule',
+        routedRole: 'Weekly Planning',
+        nextBestAction: 'Start Monday drill',
+        proposedChanges: {
+          dailyMinutes: 30,
+          weeklyPlan: [{ id: 'w1', day: 'Monday', focus: 'Drill', minutes: 20, module: 'Learning', completed: true }],
+        },
+      }),
+    };
+    mockGenerateContent.mockResolvedValueOnce(invalidCompletedPayload).mockResolvedValueOnce(invalidCompletedPayload);
     await expect(runSupervisor(mem, 'Adjust schedule')).rejects.toThrow('invalid response structure');
 
     // Valid weekday strings like "Monday" and "Tue" are preserved as-is
-    mockGenerate.mockResolvedValueOnce({
-      reply: 'Updated schedule',
-      routedRole: 'Weekly Planning',
-      nextBestAction: 'Start Monday drill',
-      proposedChanges: {
-        dailyMinutes: 30,
-        weeklyPlan: [
-          { id: 'w1', day: 'Monday', focus: 'Drill', minutes: 15, module: 'Learning', completed: false },
-          { id: 'w2', day: 'Tue', focus: 'Lab', minutes: 30, module: 'Projects' },
-        ],
-      },
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        reply: 'Updated schedule',
+        routedRole: 'Weekly Planning',
+        nextBestAction: 'Start Monday drill',
+        proposedChanges: {
+          dailyMinutes: 30,
+          weeklyPlan: [
+            { id: 'w1', day: 'Monday', focus: 'Drill', minutes: 15, module: 'Learning', completed: false },
+            { id: 'w2', day: 'Tue', focus: 'Lab', minutes: 30, module: 'Projects' },
+          ],
+        },
+      }),
     });
     const res = await runSupervisor(mem, 'Adjust schedule');
     expect(res.proposedChanges?.weeklyPlan?.map((w) => w.day)).toEqual(['Monday', 'Tue']);

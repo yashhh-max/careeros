@@ -56,6 +56,7 @@ function signCustomToken(sid: string, exp: number, key = TEST_SIGNING_KEY): stri
 
 describe('Release Repairs Regression Suite', () => {
   beforeEach(() => {
+    process.env.GOOGLE_API_KEY = 'test-key-release-repairs';
     mockGenerateContent.mockReset();
     delete process.env.APP_ORIGIN;
   });
@@ -374,6 +375,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({ message: '45m plan' }),
     });
+    expect(sup1.status).toBe(200);
     const b1 = (await sup1.json()) as { proposalId: string; baseRevision: number };
     expect(b1.proposalId).toBeTruthy();
 
@@ -413,7 +415,9 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({ message: '30m plan' }),
     });
+    expect(sup2.status).toBe(200);
     const b2 = (await sup2.json()) as { proposalId: string; baseRevision: number };
+    expect(b2.proposalId).toBeTruthy();
     expect(b2.proposalId).not.toBe(b1.proposalId);
 
     const oldAfterSupersede = await fetch(`${baseUrl}/api/supervisor/apply`, {

@@ -2,6 +2,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import {
+  SAFE_ZOD_ISSUE_CODES,
+  sanitizeSchemaIssues,
+  type SanitizedSchemaIssue,
+} from './aiContracts.js';
 
 const MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_ATTEMPTS = 2;
@@ -36,29 +41,6 @@ export const GEMINI_ERROR_CATEGORIES = [
 
 export type GeminiErrorCategory = (typeof GEMINI_ERROR_CATEGORIES)[number];
 
-const SAFE_ZOD_ISSUE_CODES = new Set<string>([
-  'invalid_type',
-  'too_big',
-  'too_small',
-  'invalid_format',
-  'not_multiple_of',
-  'unrecognized_keys',
-  'invalid_union',
-  'invalid_key',
-  'invalid_element',
-  'invalid_value',
-  'custom',
-  'invalid_literal',
-  'invalid_enum_value',
-  'invalid_string',
-  'invalid_arguments',
-  'invalid_return_type',
-  'invalid_date',
-  'invalid_intersection_types',
-  'not_finite',
-  'unknown_issue',
-]);
-
 export interface GeminiDiagnosticsContext {
   correlationId: string;
   endpoint: DiagnosticEndpoint;
@@ -79,6 +61,19 @@ export interface GeminiFailureLog {
   timeout: boolean;
   providerStatus: number | null;
   issueCodes: string[];
+  fields?: string[];
+  issues?: SanitizedSchemaIssue[];
+}
+
+export interface GeminiSchemaRecoveredLog {
+  event: 'gemini_schema_recovered';
+  correlationId: string;
+  endpoint: DiagnosticEndpoint;
+  attemptCount: number;
+  durationMs: number;
+  issueCodes: string[];
+  fields: string[];
+  issues: SanitizedSchemaIssue[];
 }
 
 const diagnosticsStorage = new AsyncLocalStorage<GeminiDiagnosticsContext>();
@@ -131,7 +126,9 @@ function extractSafeIssueCodes(issues: readonly { code?: unknown }[] | undefined
 function emitFailureLog(
   ctx: GeminiDiagnosticsContext,
   category: GeminiErrorCategory,
-  issueCodes: string[] = []
+  issueCodes: string[] = [],
+  fields?: string[],
+  issues?: SanitizedSchemaIssue[]
 ): void {
   if (ctx.logged) return;
   ctx.logged = true;
@@ -144,6 +141,9 @@ function emitFailureLog(
       ? ctx.providerStatus
       : null;
 
+  const boundedIssues =
+    issues && issues.length > 0 ? issues.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES) : undefined;
+
   const payload: GeminiFailureLog = {
     event: 'gemini_request_failed',
     correlationId: ctx.correlationId,
@@ -154,14 +154,50 @@ function emitFailureLog(
     timeout: Boolean(ctx.timedOut),
     providerStatus: boundedStatus,
     issueCodes: issueCodes.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES),
+    ...(fields && fields.length > 0 ? { fields: fields.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES) } : {}),
+    ...(boundedIssues ? { issues: boundedIssues } : {}),
   };
 
   console.error(JSON.stringify(payload));
 }
 
-export function logSchemaValidationFailure(issues: readonly { code?: unknown }[] | undefined): void {
+function emitSchemaRecoveredLog(
+  ctx: GeminiDiagnosticsContext,
+  issueCodes: string[],
+  fields: string[],
+  issues: SanitizedSchemaIssue[]
+): void {
+  const payload: GeminiSchemaRecoveredLog = {
+    event: 'gemini_schema_recovered',
+    correlationId: ctx.correlationId,
+    endpoint: ctx.endpoint,
+    attemptCount: Math.max(0, Math.min(MAX_ATTEMPTS, ctx.attemptCount)),
+    durationMs: Math.max(0, Date.now() - ctx.startTime),
+    issueCodes: issueCodes.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES),
+    fields: fields.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES),
+    issues: issues.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES),
+  };
+
+  console.warn(JSON.stringify(payload));
+}
+
+export function logSchemaValidationFailure(
+  issues:
+    | readonly {
+        code?: unknown;
+        path?: readonly PropertyKey[];
+        expected?: unknown;
+        minimum?: unknown;
+        maximum?: unknown;
+      }[]
+    | undefined
+): void {
   const ctx = diagnosticsStorage.getStore() ?? createDiagnosticsContext('internal');
-  emitFailureLog(ctx, 'schema_validation', extractSafeIssueCodes(issues));
+  const sanitized = sanitizeSchemaIssues(issues, MAX_DIAGNOSTIC_ISSUE_CODES);
+  const issueCodes =
+    sanitized.length > 0 ? sanitized.map((i) => i.code) : extractSafeIssueCodes(issues);
+  const fields = sanitized.map((i) => i.field);
+  emitFailureLog(ctx, 'schema_validation', issueCodes, fields, sanitized);
 }
 
 class MissingApiKeyError extends Error {}
@@ -476,21 +512,187 @@ export async function generateStructuredJSON<T>(
   });
 }
 
+export interface GenerateValidatedOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  invalidStructureMessage?: string;
+}
+
+function buildCorrectiveFeedback(sanitizedIssues: SanitizedSchemaIssue[]): string {
+  const lines = sanitizedIssues.map((issue) => {
+    const parts = [`field: ${issue.field}`, `code: ${issue.code}`];
+    if (issue.expected !== undefined) parts.push(`expected: ${issue.expected}`);
+    if (issue.min !== undefined) parts.push(`min: ${issue.min}`);
+    if (issue.max !== undefined) parts.push(`max: ${issue.max}`);
+    return `- ${parts.join(', ')}`;
+  });
+
+  return [
+    '[SCHEMA CORRECTION REQUIRED]',
+    'Your previous JSON response failed strict schema validation. Regenerate the complete JSON response matching the exact contract.',
+    'Sanitized validation issues:',
+    ...lines,
+    'Ensure all required fields are present, non-empty strings have length >= 1, arrays satisfy min/max item counts, enums match allowed values exactly, and no undefined values are used.',
+  ].join('\n');
+}
+
 export async function generateValidatedJSON<T>(
   systemInstruction: string,
   userPrompt: string,
   schema: z.ZodType<T>,
-  timeoutMs = 25000,
-  signal?: AbortSignal
+  timeoutOrOptions: number | GenerateValidatedOptions = 25000,
+  signalArg?: AbortSignal
 ): Promise<T> {
+  const opts: GenerateValidatedOptions =
+    typeof timeoutOrOptions === 'number'
+      ? { timeoutMs: timeoutOrOptions, signal: signalArg }
+      : timeoutOrOptions;
+  const timeoutMs = opts.timeoutMs ?? 25000;
+  const signal = opts.signal ?? signalArg;
+  const invalidStructureMessage =
+    opts.invalidStructureMessage || 'AI returned an invalid response structure. Please try again.';
+
   return ensureAiDiagnosticsContext('internal', async () => {
-    const raw = await generateStructuredJSON<unknown>(systemInstruction, userPrompt, timeoutMs, signal);
-    const parsed = schema.safeParse(raw);
-    if (!parsed.success) {
-      logSchemaValidationFailure(parsed.error.issues);
-      throw new Error('AI returned an invalid response structure. Please try again.');
+    const ctx = diagnosticsStorage.getStore()!;
+
+    if (signal?.aborted) {
+      emitFailureLog(ctx, 'cancelled');
+      throw toSafeGenerationError(new RequestCancelledError(), true);
     }
-    return parsed.data;
+
+    let ai: GoogleGenAI;
+    try {
+      ai = getClient();
+    } catch (err) {
+      emitFailureLog(ctx, classifyGeminiError(err, false));
+      throw toSafeGenerationError(err, false);
+    }
+
+    const effectiveTimeoutMs =
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 25000;
+    const deadlineAt = Date.now() + effectiveTimeoutMs;
+
+    let priorSchemaFailure:
+      | { issueCodes: string[]; fields: string[]; issues: SanitizedSchemaIssue[] }
+      | undefined;
+    let correctiveFeedback: string | null = null;
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (signal?.aborted) {
+        emitFailureLog(
+          ctx,
+          'cancelled',
+          priorSchemaFailure?.issueCodes,
+          priorSchemaFailure?.fields,
+          priorSchemaFailure?.issues
+        );
+        throw toSafeGenerationError(new RequestCancelledError(), true);
+      }
+
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) {
+        ctx.timedOut = true;
+        emitFailureLog(
+          ctx,
+          'timeout',
+          priorSchemaFailure?.issueCodes,
+          priorSchemaFailure?.fields,
+          priorSchemaFailure?.issues
+        );
+        throw toSafeGenerationError(new RequestTimeoutError(), false);
+      }
+
+      ctx.attemptCount = attempt;
+      const attemptPrompt = correctiveFeedback
+        ? `${userPrompt}\n\n${correctiveFeedback}`
+        : userPrompt;
+
+      try {
+        const response = await runWithAbortAndTimeout(
+          (abortSignal) =>
+            ai.models.generateContent({
+              model: MODEL_ID,
+              contents: attemptPrompt,
+              config: {
+                systemInstruction,
+                responseMimeType: 'application/json',
+                temperature: 0.4,
+                abortSignal,
+              },
+            }),
+          remainingMs,
+          effectiveTimeoutMs,
+          signal
+        );
+
+        const text = response?.text;
+        if (typeof text !== 'string' || !text.trim()) {
+          throw new InvalidModelResponseError();
+        }
+        const raw = JSON.parse(sanitizeModelJSON(text)) as unknown;
+        const parsed = schema.safeParse(raw);
+        if (parsed.success) {
+          if (priorSchemaFailure) {
+            emitSchemaRecoveredLog(
+              ctx,
+              priorSchemaFailure.issueCodes,
+              priorSchemaFailure.fields,
+              priorSchemaFailure.issues
+            );
+          }
+          return parsed.data;
+        }
+
+        const sanitizedIssues = sanitizeSchemaIssues(parsed.error.issues, MAX_DIAGNOSTIC_ISSUE_CODES);
+        const issueCodes = sanitizedIssues.map((i) => i.code);
+        const fields = sanitizedIssues.map((i) => i.field);
+        priorSchemaFailure = { issueCodes, fields, issues: sanitizedIssues };
+
+        if (attempt < MAX_ATTEMPTS) {
+          correctiveFeedback = buildCorrectiveFeedback(sanitizedIssues);
+          continue;
+        }
+
+        emitFailureLog(ctx, 'schema_validation', issueCodes, fields, sanitizedIssues);
+        throw new Error(invalidStructureMessage);
+      } catch (err) {
+        if (err instanceof Error && err.message === invalidStructureMessage) {
+          throw err;
+        }
+        lastError = err;
+        ctx.providerStatus = getErrorStatus(err) ?? null;
+        if (err instanceof RequestTimeoutError) {
+          ctx.timedOut = true;
+        }
+        if (signal?.aborted || err instanceof RequestCancelledError) {
+          emitFailureLog(
+            ctx,
+            'cancelled',
+            priorSchemaFailure?.issueCodes,
+            priorSchemaFailure?.fields,
+            priorSchemaFailure?.issues
+          );
+          throw toSafeGenerationError(err, true);
+        }
+        if (attempt >= MAX_ATTEMPTS || !isTransientError(err)) {
+          break;
+        }
+      }
+    }
+
+    const category = classifyGeminiError(lastError, false);
+    if (category === 'timeout') {
+      ctx.timedOut = true;
+    }
+    emitFailureLog(
+      ctx,
+      category,
+      priorSchemaFailure?.issueCodes,
+      priorSchemaFailure?.fields,
+      priorSchemaFailure?.issues
+    );
+    throw toSafeGenerationError(lastError, false);
   });
 }
 

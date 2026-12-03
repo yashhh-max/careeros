@@ -153,3 +153,202 @@ export const SupervisorResponseSchema = z.object({
     .nullable()
     .optional(),
 });
+
+export const ALLOWLISTED_SCHEMA_FIELDS = [
+  'root',
+  // DiscoverResponseSchema
+  'recommendations',
+  'recommendations[].id',
+  'recommendations[].title',
+  'recommendations[].suitability',
+  'recommendations[].matchingInterests',
+  'recommendations[].matchingInterests[]',
+  'recommendations[].requiredQualifications',
+  'recommendations[].requiredQualifications[]',
+  'recommendations[].essentialSkills',
+  'recommendations[].essentialSkills[]',
+  'recommendations[].challenges',
+  'recommendations[].challenges[]',
+  'recommendations[].firstSteps',
+  'recommendations[].firstSteps[]',
+  'recommendations[].alternativePaths',
+  'recommendations[].alternativePaths[]',
+  // SelectCareerResponseSchema
+  'roadmap',
+  'roadmap[].id',
+  'roadmap[].title',
+  'roadmap[].horizon',
+  'roadmap[].description',
+  'roadmap[].prerequisites',
+  'roadmap[].prerequisites[]',
+  'roadmap[].skillsGained',
+  'roadmap[].skillsGained[]',
+  'roadmap[].completed',
+  'targetSkills',
+  'targetSkills[]',
+  'learningTasks',
+  'learningTasks[].id',
+  'learningTasks[].title',
+  'learningTasks[].skill',
+  'learningTasks[].estimatedMinutes',
+  'learningTasks[].resourceTitle',
+  'learningTasks[].resourceUrl',
+  'learningTasks[].completed',
+  'projects',
+  'projects[].id',
+  'projects[].title',
+  'projects[].difficulty',
+  'projects[].techStack',
+  'projects[].techStack[]',
+  'projects[].objectives',
+  'projects[].objectives[]',
+  'projects[].milestones',
+  'projects[].milestones[].id',
+  'projects[].milestones[].title',
+  'projects[].milestones[].done',
+  'projects[].estimatedHours',
+  'projects[].status',
+  'weeklyPlan',
+  'weeklyPlan[].id',
+  'weeklyPlan[].day',
+  'weeklyPlan[].focus',
+  'weeklyPlan[].minutes',
+  'weeklyPlan[].module',
+  'weeklyPlan[].completed',
+  // LearningQuizResponseSchema & MockInterviewResponseSchema
+  'questions',
+  'questions[].question',
+  'questions[].options',
+  'questions[].options[]',
+  'questions[].answerIndex',
+  'questions[].explanation',
+  'questions[].focusArea',
+  'questions[].whatGoodLooksLike',
+  // OpportunityAnalyzeResponseSchema
+  'title',
+  'category',
+  'organizer',
+  'deadline',
+  'eligibility',
+  'relevanceReason',
+  // ResumeReviewResponseSchema
+  'summary',
+  'strengths',
+  'strengths[]',
+  'improvements',
+  'improvements[]',
+  'improvedBullets',
+  'improvedBullets[]',
+  // JobAnalyzeResponseSchema
+  'matchingSkills',
+  'matchingSkills[]',
+  'missingSkills',
+  'missingSkills[]',
+  'prepSteps',
+  'prepSteps[]',
+  // SupervisorResponseSchema
+  'reply',
+  'routedRole',
+  'nextBestAction',
+  'proposedChanges',
+  'proposedChanges.dailyMinutes',
+  'proposedChanges.weeklyPlan',
+  'proposedChanges.weeklyPlan[].id',
+  'proposedChanges.weeklyPlan[].day',
+  'proposedChanges.weeklyPlan[].focus',
+  'proposedChanges.weeklyPlan[].minutes',
+  'proposedChanges.weeklyPlan[].module',
+  'proposedChanges.weeklyPlan[].completed',
+  'proposedChanges.roadmapAdjustmentNote',
+] as const;
+
+const ALLOWLISTED_SCHEMA_FIELD_SET = new Set<string>(ALLOWLISTED_SCHEMA_FIELDS);
+
+const SAFE_EXPECTED_TYPES = new Set<string>([
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'array',
+  'object',
+  'null',
+]);
+
+export const SAFE_ZOD_ISSUE_CODES = new Set<string>([
+  'invalid_type',
+  'too_big',
+  'too_small',
+  'invalid_format',
+  'not_multiple_of',
+  'unrecognized_keys',
+  'invalid_union',
+  'invalid_key',
+  'invalid_element',
+  'invalid_value',
+  'custom',
+  'invalid_literal',
+  'invalid_enum_value',
+  'invalid_string',
+  'invalid_arguments',
+  'invalid_return_type',
+  'invalid_date',
+  'invalid_intersection_types',
+  'not_finite',
+  'unknown_issue',
+]);
+
+export interface SanitizedSchemaIssue {
+  field: string;
+  code: string;
+  expected?: string;
+  min?: number;
+  max?: number;
+}
+
+export function normalizeSchemaFieldPath(path: readonly PropertyKey[] | undefined): string {
+  if (!Array.isArray(path) || path.length === 0) return 'root';
+  const parts: string[] = [];
+  for (const seg of path) {
+    if (typeof seg === 'symbol') return 'unknown_field';
+    if (typeof seg === 'number' || (typeof seg === 'string' && /^\d+$/.test(seg))) {
+      if (parts.length === 0) return 'unknown_field';
+      parts[parts.length - 1] = `${parts[parts.length - 1]}[]`;
+    } else {
+      parts.push(String(seg));
+    }
+  }
+  const normalized = parts.join('.');
+  return ALLOWLISTED_SCHEMA_FIELD_SET.has(normalized) ? normalized : 'unknown_field';
+}
+
+export function sanitizeSchemaIssues(
+  issues: readonly {
+    code?: unknown;
+    path?: readonly PropertyKey[];
+    expected?: unknown;
+    minimum?: unknown;
+    maximum?: unknown;
+  }[] | undefined,
+  maxIssues = 10
+): SanitizedSchemaIssue[] {
+  if (!Array.isArray(issues) || issues.length === 0) return [];
+  const sanitized: SanitizedSchemaIssue[] = [];
+  for (const issue of issues) {
+    if (sanitized.length >= maxIssues) break;
+    const rawCode = typeof issue?.code === 'string' ? issue.code : '';
+    const code = SAFE_ZOD_ISSUE_CODES.has(rawCode) ? rawCode : 'unknown_issue';
+    const field = normalizeSchemaFieldPath(issue?.path);
+    const entry: SanitizedSchemaIssue = { field, code };
+    if (typeof issue?.expected === 'string' && SAFE_EXPECTED_TYPES.has(issue.expected)) {
+      entry.expected = issue.expected;
+    }
+    if (typeof issue?.minimum === 'number' && Number.isFinite(issue.minimum)) {
+      entry.min = issue.minimum;
+    }
+    if (typeof issue?.maximum === 'number' && Number.isFinite(issue.maximum)) {
+      entry.max = issue.maximum;
+    }
+    sanitized.push(entry);
+  }
+  return sanitized;
+}
