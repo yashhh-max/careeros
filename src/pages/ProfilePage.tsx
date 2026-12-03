@@ -15,9 +15,8 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [loading, setLoading] = useState<'review' | 'interview' | null>(null);
 
   const handleSaveDraft = async () => {
-    const updated = { ...memory, resumeDraft: resumeText };
-    onUpdate(updated);
-    await saveMemory({ resumeDraft: resumeText });
+    const saved = await saveMemory({ resumeDraft: resumeText }, memory.revision);
+    onUpdate(saved);
   };
 
   const runAI = async (mode: 'resume-review' | 'mock-interview') => {

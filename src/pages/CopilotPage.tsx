@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Check, Loader2, Send } from 'lucide-react';
 import { StudentMemory, WeeklyPlanItem } from '../shared/types';
-import { apiFetch, saveMemory } from '../lib/api';
+import { apiFetch } from '../lib/api';
 
 interface Props {
   memory: StudentMemory;
@@ -46,7 +46,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
       });
       onUpdate(res.memory);
       setInput('');
-      if (res.proposedChanges && (res.proposedChanges.weeklyPlan || res.proposedChanges.dailyMinutes)) {
+      if (res.proposalId && res.proposedChanges) {
         setProposal({
           proposalId: res.proposalId,
           baseRevision: res.baseRevision,
@@ -63,33 +63,19 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   };
 
   const applyProposal = async () => {
-    if (!proposal || applying) return;
+    if (!proposal?.proposalId || applying) return;
     setApplying(true);
     setError('');
     try {
-      if (proposal.proposalId) {
-        const res = await apiFetch<{ memory: StudentMemory }>('/api/supervisor/apply', {
-          method: 'POST',
-          body: JSON.stringify({
-            proposalId: proposal.proposalId,
-            expectedRevision: proposal.baseRevision ?? memory.revision,
-          }),
-        });
-        onUpdate(res.memory);
-        setProposal(null);
-      } else {
-        const updated: StudentMemory = {
-          ...memory,
-          profile: {
-            ...memory.profile,
-            dailyMinutes: proposal.dailyMinutes ?? memory.profile.dailyMinutes,
-          },
-          weeklyPlan: proposal.weeklyPlan ?? memory.weeklyPlan,
-        };
-        const saved = await saveMemory({ profile: updated.profile, weeklyPlan: updated.weeklyPlan });
-        onUpdate(saved);
-        setProposal(null);
-      }
+      const res = await apiFetch<{ memory: StudentMemory }>('/api/supervisor/apply', {
+        method: 'POST',
+        body: JSON.stringify({
+          proposalId: proposal.proposalId,
+          expectedRevision: proposal.baseRevision ?? memory.revision,
+        }),
+      });
+      onUpdate(res.memory);
+      setProposal(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to apply proposal');
     } finally {

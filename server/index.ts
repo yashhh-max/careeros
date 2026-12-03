@@ -20,7 +20,7 @@ import {
 } from './services/aiContracts.js';
 import { generateCareerRecommendations, generateRoadmapAndPlan, runSupervisor } from './services/supervisor.js';
 import { validateAdaptiveSchedule } from './services/adaptivePlan.js';
-import { createProposal, getProposal, markProposalApplied } from './services/proposalStore.js';
+import { createProposal, getProposal, invalidateSessionProposals, markProposalApplied } from './services/proposalStore.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
@@ -114,7 +114,7 @@ app.get('/api/memory', (req, res) => {
 
 const MemoryPatchSchema = z
   .object({
-    expectedRevision: z.number().int().min(0).optional(),
+    expectedRevision: z.number().int().min(0),
     profile: StudentProfilePatchSchema.optional(),
     recommendations: z.array(z.any()).max(50).optional(),
     roadmap: z.array(z.any()).max(100).optional(),
@@ -157,7 +157,9 @@ app.put('/api/memory', (req, res) => {
 
 app.delete('/api/memory', (req, res) => {
   const sid = req.header('x-session-id');
-  res.json(resetMemory(sid));
+  const reset = resetMemory(sid);
+  invalidateSessionProposals(reset.sessionId);
+  res.json(reset);
 });
 
 // Module 1: Career Discovery
@@ -366,7 +368,7 @@ app.post('/api/supervisor/apply', (req, res) => {
     res.status(410).json({ error: 'Proposal expired. Ask AI Copilot to generate a fresh plan.' });
     return;
   }
-  if (parsed.data.expectedRevision !== current.revision) {
+  if (parsed.data.expectedRevision !== current.revision || prop.baseRevision !== current.revision) {
     res.status(409).json({
       error: 'REVISION_CONFLICT',
       message: 'Student memory changed since proposal was generated.',
@@ -378,13 +380,14 @@ app.post('/api/supervisor/apply', (req, res) => {
   const nextMinutes = prop.dailyMinutes ?? current.profile.dailyMinutes;
   const completedItems = current.weeklyPlan.filter((w) => w.completed);
   const completedIds = new Set(completedItems.map((w) => w.id));
-  const nextPlan = prop.weeklyPlan ? [...completedItems, ...prop.weeklyPlan] : current.weeklyPlan;
+  const proposedItems = prop.weeklyPlan ? prop.weeklyPlan : current.weeklyPlan.filter((w) => !w.completed);
 
-  const check = validateAdaptiveSchedule(nextPlan, nextMinutes, completedIds);
+  const check = validateAdaptiveSchedule(proposedItems, nextMinutes, completedIds);
   if (!check.valid) {
     res.status(400).json({ error: check.reason || 'Proposed schedule violates daily time budget.' });
     return;
   }
+  const nextPlan = [...completedItems, ...proposedItems];
 
   const updated = saveMemory({
     ...current,

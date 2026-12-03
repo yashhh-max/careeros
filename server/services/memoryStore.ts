@@ -32,8 +32,7 @@ export function getMemory(rawSessionId: string | undefined): StudentMemory {
     }
   }
   const fresh = createEmptyMemory(sid);
-  saveMemory(fresh);
-  return fresh;
+  return saveMemory(fresh);
 }
 
 export function saveMemory(memory: StudentMemory): StudentMemory {

@@ -35,14 +35,11 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   };
 
   const updateStatus = async (id: string, status: ApplicationStatus) => {
-    const updated = {
-      ...memory,
-      applications: memory.applications.map((a) =>
-        a.id === id ? { ...a, status, updatedAt: new Date().toISOString() } : a
-      ),
-    };
-    onUpdate(updated);
-    await saveMemory({ applications: updated.applications });
+    const nextApps = memory.applications.map((a) =>
+      a.id === id ? { ...a, status, updatedAt: new Date().toISOString() } : a
+    );
+    const saved = await saveMemory({ applications: nextApps }, memory.revision);
+    onUpdate(saved);
   };
 
   return (

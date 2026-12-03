@@ -44,8 +44,8 @@ export function validateAdaptiveSchedule(
       return { valid: false, reason: `Invalid weekday: ${item.day}` };
     }
 
-    if (!Number.isInteger(item.minutes) || item.minutes < 0) {
-      return { valid: false, reason: `Invalid duration (${item.minutes}) for ${item.day}` };
+    if (!Number.isInteger(item.minutes) || item.minutes < 1) {
+      return { valid: false, reason: `Invalid duration (${item.minutes}) for ${item.day}; must be >= 1 minute.` };
     }
 
     if (!item.completed) {

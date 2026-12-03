@@ -60,15 +60,18 @@ export const getMemory = async (): Promise<StudentMemory> => {
     const backup = loadLocalBackup();
     if (backup && (backup.profile.selectedCareer || backup.roadmap.length > 0 || backup.resumeDraft)) {
       const { sessionId: _sid, updatedAt: _ua, revision: _rev, ...patch } = backup;
-      return saveMemory(patch);
+      return saveMemory(patch, serverMem.revision);
     }
   }
   saveLocalBackup(serverMem);
   return serverMem;
 };
 
-export const saveMemory = async (memory: Partial<StudentMemory>): Promise<StudentMemory> => {
-  const saved = await apiFetch<StudentMemory>('/api/memory', { method: 'PUT', body: JSON.stringify(memory) });
+export const saveMemory = async (memory: Partial<StudentMemory>, expectedRevision: number): Promise<StudentMemory> => {
+  const saved = await apiFetch<StudentMemory>('/api/memory', {
+    method: 'PUT',
+    body: JSON.stringify({ ...memory, expectedRevision }),
+  });
   saveLocalBackup(saved);
   return saved;
 };

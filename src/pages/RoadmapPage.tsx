@@ -10,12 +10,9 @@ interface Props {
 
 export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const toggleMilestone = async (id: string) => {
-    const updated = {
-      ...memory,
-      roadmap: memory.roadmap.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m)),
-    };
-    onUpdate(updated);
-    await saveMemory({ roadmap: updated.roadmap });
+    const nextRoadmap = memory.roadmap.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m));
+    const saved = await saveMemory({ roadmap: nextRoadmap }, memory.revision);
+    onUpdate(saved);
   };
 
   const horizons: ('Short-Term' | 'Medium-Term' | 'Long-Term')[] = ['Short-Term', 'Medium-Term', 'Long-Term'];

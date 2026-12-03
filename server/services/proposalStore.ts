@@ -46,3 +46,11 @@ export function markProposalApplied(proposalId: string): void {
   const p = PROPOSALS.get(proposalId);
   if (p) p.applied = true;
 }
+
+export function invalidateSessionProposals(sessionId: string): void {
+  const activeId = SESSION_ACTIVE.get(sessionId);
+  if (activeId) {
+    PROPOSALS.delete(activeId);
+    SESSION_ACTIVE.delete(sessionId);
+  }
+}

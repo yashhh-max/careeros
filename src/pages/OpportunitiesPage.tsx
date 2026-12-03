@@ -15,12 +15,9 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [loading, setLoading] = useState(false);
 
   const toggleBookmark = async (id: string) => {
-    const updated = {
-      ...memory,
-      opportunities: memory.opportunities.map((o) => (o.id === id ? { ...o, bookmarked: !o.bookmarked } : o)),
-    };
-    onUpdate(updated);
-    await saveMemory({ opportunities: updated.opportunities });
+    const nextOpps = memory.opportunities.map((o) => (o.id === id ? { ...o, bookmarked: !o.bookmarked } : o));
+    const saved = await saveMemory({ opportunities: nextOpps }, memory.revision);
+    onUpdate(saved);
   };
 
   const analyzeOpportunity = async (e: React.FormEvent) => {

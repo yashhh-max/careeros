@@ -63,7 +63,7 @@ describe('Adaptive Plan Validation & Revision Protocol (Phase B)', () => {
   it('increments revision monotonically on saveMemory and resetMemory', () => {
     const sid = `rev-test-${Date.now()}`;
     const m0 = getMemory(sid);
-    expect(m0.revision).toBe(0);
+    expect(m0.revision).toBe(1);
     const m1 = saveMemory({ ...m0, resumeDraft: 'Updated' });
     expect(m1.revision).toBe(m0.revision + 1);
     const m2 = resetMemory(sid);

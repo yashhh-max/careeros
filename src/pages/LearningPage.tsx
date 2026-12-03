@@ -19,12 +19,9 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
   );
 
   const toggleTask = async (id: string) => {
-    const updated = {
-      ...memory,
-      learningTasks: memory.learningTasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)),
-    };
-    onUpdate(updated);
-    await saveMemory({ learningTasks: updated.learningTasks });
+    const nextTasks = memory.learningTasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
+    const saved = await saveMemory({ learningTasks: nextTasks }, memory.revision);
+    onUpdate(saved);
   };
 
   const generateQuiz = async (skill: string) => {

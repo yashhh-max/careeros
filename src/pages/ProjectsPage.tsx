@@ -12,23 +12,17 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [repoInputs, setRepoInputs] = useState<Record<string, string>>({});
 
   const updateStatus = async (id: string, status: ProjectItem['status']) => {
-    const updated = {
-      ...memory,
-      projects: memory.projects.map((p) => (p.id === id ? { ...p, status } : p)),
-    };
-    onUpdate(updated);
-    await saveMemory({ projects: updated.projects });
+    const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, status } : p));
+    const saved = await saveMemory({ projects: nextProjects }, memory.revision);
+    onUpdate(saved);
   };
 
   const saveGithub = async (id: string) => {
     const url = (repoInputs[id] || '').trim();
     if (!url) return;
-    const updated = {
-      ...memory,
-      projects: memory.projects.map((p) => (p.id === id ? { ...p, githubUrl: url } : p)),
-    };
-    onUpdate(updated);
-    await saveMemory({ projects: updated.projects });
+    const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, githubUrl: url } : p));
+    const saved = await saveMemory({ projects: nextProjects }, memory.revision);
+    onUpdate(saved);
   };
 
   return (

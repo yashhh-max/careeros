@@ -43,17 +43,32 @@ describe('CareerOS API', () => {
 
     const getA1 = await fetch(`${BASE_URL}/api/memory`, { headers: headersA });
     expect(getA1.status).toBe(200);
-    const memA1 = (await getA1.json()) as { sessionId: string; resumeDraft: string };
+    const memA1 = (await getA1.json()) as { sessionId: string; resumeDraft: string; revision: number };
     expect(memA1.resumeDraft).toBe('');
 
-    const putA = await fetch(`${BASE_URL}/api/memory`, {
+    const missingRev = await fetch(`${BASE_URL}/api/memory`, {
       method: 'PUT',
       headers: headersA,
       body: JSON.stringify({ resumeDraft: 'Built CareerOS' }),
     });
+    expect(missingRev.status).toBe(400);
+
+    const putA = await fetch(`${BASE_URL}/api/memory`, {
+      method: 'PUT',
+      headers: headersA,
+      body: JSON.stringify({ resumeDraft: 'Built CareerOS', expectedRevision: memA1.revision }),
+    });
     expect(putA.status).toBe(200);
-    const updatedA = (await putA.json()) as { resumeDraft: string };
+    const updatedA = (await putA.json()) as { resumeDraft: string; revision: number };
     expect(updatedA.resumeDraft).toBe('Built CareerOS');
+    expect(updatedA.revision).toBe(memA1.revision + 1);
+
+    const stalePut = await fetch(`${BASE_URL}/api/memory`, {
+      method: 'PUT',
+      headers: headersA,
+      body: JSON.stringify({ resumeDraft: 'Stale', expectedRevision: memA1.revision }),
+    });
+    expect(stalePut.status).toBe(409);
 
     const getB = await fetch(`${BASE_URL}/api/memory`, { headers: headersB });
     expect(getB.status).toBe(200);
