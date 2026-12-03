@@ -1,8 +1,168 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 
 const MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_ATTEMPTS = 2;
+const MAX_DIAGNOSTIC_ISSUE_CODES = 10;
+
+export const ALLOWED_DIAGNOSTIC_ENDPOINTS = [
+  '/api/discover',
+  '/api/select-career',
+  '/api/learning/quiz',
+  '/api/opportunities/analyze',
+  '/api/profile/ai',
+  '/api/jobs/analyze',
+  '/api/supervisor',
+  'internal',
+] as const;
+
+export type DiagnosticEndpoint = (typeof ALLOWED_DIAGNOSTIC_ENDPOINTS)[number];
+
+const ALLOWED_ENDPOINT_SET = new Set<string>(ALLOWED_DIAGNOSTIC_ENDPOINTS);
+
+export const GEMINI_ERROR_CATEGORIES = [
+  'provider_http',
+  'timeout',
+  'cancelled',
+  'network',
+  'empty_response',
+  'json_parse',
+  'schema_validation',
+  'configuration',
+  'unknown',
+] as const;
+
+export type GeminiErrorCategory = (typeof GEMINI_ERROR_CATEGORIES)[number];
+
+const SAFE_ZOD_ISSUE_CODES = new Set<string>([
+  'invalid_type',
+  'too_big',
+  'too_small',
+  'invalid_format',
+  'not_multiple_of',
+  'unrecognized_keys',
+  'invalid_union',
+  'invalid_key',
+  'invalid_element',
+  'invalid_value',
+  'custom',
+  'invalid_literal',
+  'invalid_enum_value',
+  'invalid_string',
+  'invalid_arguments',
+  'invalid_return_type',
+  'invalid_date',
+  'invalid_intersection_types',
+  'not_finite',
+  'unknown_issue',
+]);
+
+export interface GeminiDiagnosticsContext {
+  correlationId: string;
+  endpoint: DiagnosticEndpoint;
+  startTime: number;
+  attemptCount: number;
+  timedOut: boolean;
+  providerStatus: number | null;
+  logged: boolean;
+}
+
+export interface GeminiFailureLog {
+  event: 'gemini_request_failed';
+  correlationId: string;
+  endpoint: DiagnosticEndpoint;
+  category: GeminiErrorCategory;
+  attemptCount: number;
+  durationMs: number;
+  timeout: boolean;
+  providerStatus: number | null;
+  issueCodes: string[];
+}
+
+const diagnosticsStorage = new AsyncLocalStorage<GeminiDiagnosticsContext>();
+
+function normalizeEndpoint(endpoint: string): DiagnosticEndpoint {
+  return ALLOWED_ENDPOINT_SET.has(endpoint) ? (endpoint as DiagnosticEndpoint) : 'internal';
+}
+
+function createDiagnosticsContext(endpoint: DiagnosticEndpoint | string): GeminiDiagnosticsContext {
+  return {
+    correlationId: randomUUID(),
+    endpoint: normalizeEndpoint(endpoint),
+    startTime: Date.now(),
+    attemptCount: 0,
+    timedOut: false,
+    providerStatus: null,
+    logged: false,
+  };
+}
+
+export function runWithAiDiagnostics<T>(endpoint: DiagnosticEndpoint | string, fn: () => Promise<T>): Promise<T> {
+  return diagnosticsStorage.run(createDiagnosticsContext(endpoint), fn);
+}
+
+export function ensureAiDiagnosticsContext<T>(
+  endpoint: DiagnosticEndpoint | string,
+  fn: () => Promise<T>
+): Promise<T> {
+  if (diagnosticsStorage.getStore()) {
+    return fn();
+  }
+  return runWithAiDiagnostics(endpoint, fn);
+}
+
+export function getAiDiagnosticsContext(): GeminiDiagnosticsContext | undefined {
+  return diagnosticsStorage.getStore();
+}
+
+function extractSafeIssueCodes(issues: readonly { code?: unknown }[] | undefined): string[] {
+  if (!Array.isArray(issues) || issues.length === 0) return [];
+  const codes: string[] = [];
+  for (const issue of issues) {
+    if (codes.length >= MAX_DIAGNOSTIC_ISSUE_CODES) break;
+    const rawCode = typeof issue?.code === 'string' ? issue.code : '';
+    codes.push(SAFE_ZOD_ISSUE_CODES.has(rawCode) ? rawCode : 'unknown_issue');
+  }
+  return codes;
+}
+
+function emitFailureLog(
+  ctx: GeminiDiagnosticsContext,
+  category: GeminiErrorCategory,
+  issueCodes: string[] = []
+): void {
+  if (ctx.logged) return;
+  ctx.logged = true;
+
+  const boundedStatus =
+    ctx.providerStatus !== null &&
+    Number.isInteger(ctx.providerStatus) &&
+    ctx.providerStatus >= 100 &&
+    ctx.providerStatus <= 599
+      ? ctx.providerStatus
+      : null;
+
+  const payload: GeminiFailureLog = {
+    event: 'gemini_request_failed',
+    correlationId: ctx.correlationId,
+    endpoint: ctx.endpoint,
+    category,
+    attemptCount: Math.max(0, Math.min(MAX_ATTEMPTS, ctx.attemptCount)),
+    durationMs: Math.max(0, Date.now() - ctx.startTime),
+    timeout: Boolean(ctx.timedOut),
+    providerStatus: boundedStatus,
+    issueCodes: issueCodes.slice(0, MAX_DIAGNOSTIC_ISSUE_CODES),
+  };
+
+  console.error(JSON.stringify(payload));
+}
+
+export function logSchemaValidationFailure(issues: readonly { code?: unknown }[] | undefined): void {
+  const ctx = diagnosticsStorage.getStore() ?? createDiagnosticsContext('internal');
+  emitFailureLog(ctx, 'schema_validation', extractSafeIssueCodes(issues));
+}
 
 class MissingApiKeyError extends Error {}
 class RequestCancelledError extends Error {}
@@ -43,9 +203,43 @@ function getErrorStatus(err: unknown): number | undefined {
     cause?: { status?: unknown };
   };
   for (const s of [e.status, e.statusCode, e.response?.status, e.cause?.status]) {
-    if (typeof s === 'number' && Number.isInteger(s)) return s;
+    if (typeof s === 'number' && Number.isInteger(s) && s >= 100 && s <= 599) return s;
   }
   return undefined;
+}
+
+export function classifyGeminiError(err: unknown, cancelled = false): GeminiErrorCategory {
+  if (cancelled || err instanceof RequestCancelledError) {
+    return 'cancelled';
+  }
+  if (err instanceof RequestTimeoutError) {
+    return 'timeout';
+  }
+  if (err instanceof MissingApiKeyError) {
+    return 'configuration';
+  }
+  if (err instanceof InvalidModelResponseError) {
+    return 'empty_response';
+  }
+  if (err instanceof SyntaxError) {
+    return 'json_parse';
+  }
+  const status = getErrorStatus(err);
+  if (status !== undefined) {
+    return 'provider_http';
+  }
+  const code = getErrorCode(err);
+  if (code && TRANSIENT_NETWORK_CODES.has(code)) {
+    return 'network';
+  }
+  const msg = err instanceof Error ? err.message : '';
+  if (/\b(network error|fetch failed|socket hang up)\b/i.test(msg)) {
+    return 'network';
+  }
+  if (/\b(timeout|timed out)\b/i.test(msg)) {
+    return 'timeout';
+  }
+  return 'unknown';
 }
 
 function getErrorCode(err: unknown): string | undefined {
@@ -215,54 +409,71 @@ export async function generateStructuredJSON<T>(
   timeoutMs = 25000,
   signal?: AbortSignal
 ): Promise<T> {
-  if (signal?.aborted) {
-    throw toSafeGenerationError(new RequestCancelledError(), true);
-  }
+  return ensureAiDiagnosticsContext('internal', async () => {
+    const ctx = diagnosticsStorage.getStore()!;
 
-  let ai: GoogleGenAI;
-  try {
-    ai = getClient();
-  } catch (err) {
-    throw toSafeGenerationError(err, false);
-  }
+    if (signal?.aborted) {
+      emitFailureLog(ctx, 'cancelled');
+      throw toSafeGenerationError(new RequestCancelledError(), true);
+    }
 
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let ai: GoogleGenAI;
     try {
-      const response = await runWithAbortAndTimeout(
-        (abortSignal) =>
-          ai.models.generateContent({
-            model: MODEL_ID,
-            contents: userPrompt,
-            config: {
-              systemInstruction,
-              responseMimeType: 'application/json',
-              temperature: 0.4,
-              abortSignal,
-            },
-          }),
-        timeoutMs,
-        25000,
-        signal
-      );
-
-      const text = response?.text;
-      if (typeof text !== 'string' || !text.trim()) {
-        throw new InvalidModelResponseError();
-      }
-      return JSON.parse(sanitizeModelJSON(text)) as T;
+      ai = getClient();
     } catch (err) {
-      lastError = err;
-      if (signal?.aborted || err instanceof RequestCancelledError) {
-        throw toSafeGenerationError(err, true);
-      }
-      if (attempt >= MAX_ATTEMPTS || !isTransientError(err)) {
-        break;
+      emitFailureLog(ctx, classifyGeminiError(err, false));
+      throw toSafeGenerationError(err, false);
+    }
+
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      ctx.attemptCount = attempt;
+      try {
+        const response = await runWithAbortAndTimeout(
+          (abortSignal) =>
+            ai.models.generateContent({
+              model: MODEL_ID,
+              contents: userPrompt,
+              config: {
+                systemInstruction,
+                responseMimeType: 'application/json',
+                temperature: 0.4,
+                abortSignal,
+              },
+            }),
+          timeoutMs,
+          25000,
+          signal
+        );
+
+        const text = response?.text;
+        if (typeof text !== 'string' || !text.trim()) {
+          throw new InvalidModelResponseError();
+        }
+        return JSON.parse(sanitizeModelJSON(text)) as T;
+      } catch (err) {
+        lastError = err;
+        ctx.providerStatus = getErrorStatus(err) ?? null;
+        if (err instanceof RequestTimeoutError) {
+          ctx.timedOut = true;
+        }
+        if (signal?.aborted || err instanceof RequestCancelledError) {
+          emitFailureLog(ctx, 'cancelled');
+          throw toSafeGenerationError(err, true);
+        }
+        if (attempt >= MAX_ATTEMPTS || !isTransientError(err)) {
+          break;
+        }
       }
     }
-  }
 
-  throw toSafeGenerationError(lastError, false);
+    const category = classifyGeminiError(lastError, false);
+    if (category === 'timeout') {
+      ctx.timedOut = true;
+    }
+    emitFailureLog(ctx, category);
+    throw toSafeGenerationError(lastError, false);
+  });
 }
 
 export async function generateValidatedJSON<T>(
@@ -272,12 +483,15 @@ export async function generateValidatedJSON<T>(
   timeoutMs = 25000,
   signal?: AbortSignal
 ): Promise<T> {
-  const raw = await generateStructuredJSON<unknown>(systemInstruction, userPrompt, timeoutMs, signal);
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error('AI returned an invalid response structure. Please try again.');
-  }
-  return parsed.data;
+  return ensureAiDiagnosticsContext('internal', async () => {
+    const raw = await generateStructuredJSON<unknown>(systemInstruction, userPrompt, timeoutMs, signal);
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      logSchemaValidationFailure(parsed.error.issues);
+      throw new Error('AI returned an invalid response structure. Please try again.');
+    }
+    return parsed.data;
+  });
 }
 
 export async function checkGeminiHealth(
