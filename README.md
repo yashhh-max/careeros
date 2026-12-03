@@ -1,5 +1,8 @@
 # CareerOS — One Student. One AI Companion. Every Career Milestone.
 
+**Live App:** https://careeros-1-ebek.onrender.com  
+**Repository:** https://github.com/yashhh-max/careeros  
+
 An original, AI-powered Career Operating System built for **PromptWars x InTheLoop**.
 
 ## Features (All 8 Building Blocks)
