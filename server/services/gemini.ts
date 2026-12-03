@@ -10,6 +10,50 @@ function getClient(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
+/**
+ * String-aware JSON sanitizer: strips markdown fences and replaces unquoted
+ * `: undefined` tokens outside JSON string literals with `: null`.
+ */
+export function sanitizeModelJSON(raw: string): string {
+  const stripped = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '');
+
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ':' && /^\s*undefined\b/.test(stripped.slice(i + 1))) {
+      const match = stripped.slice(i + 1).match(/^(\s*)undefined\b/);
+      if (match) {
+        out += `:${match[1]}null`;
+        i += match[0].length;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
 export async function generateStructuredJSON<T>(
   systemInstruction: string,
   userPrompt: string,
@@ -38,11 +82,7 @@ export async function generateStructuredJSON<T>(
       if (!text) {
         throw new Error('Empty response received from Gemini.');
       }
-      const cleaned = text
-        .trim()
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
-        .replace(/:\s*undefined\b/g, ': null');
+      const cleaned = sanitizeModelJSON(text);
       return JSON.parse(cleaned) as T;
     } catch (err) {
       lastError = err;

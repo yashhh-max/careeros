@@ -1,0 +1,12 @@
+Test ID,Module,Priority,Preconditions,Steps,Test Data,Expected Result,Actual Result,Status,Evidence,Defect ID
+TC-001,Overview,P0,Fresh guest session,Open https://careeros-1-ebek.onrender.com/,None,Loads without login wall with 0% readiness,Loaded Welcome back Student (0% readiness),PASS,Browser QA,
+TC-002,AI Copilot,P0,Fresh guest session,Send "hey" in AI Copilot,hey,Friendly greeting returned (HTTP 200),HTTP 200 clean greeting returned,PASS,Browser QA,BUG-001
+TC-003,Discover,P0,Fresh guest session,Fill onboarding form and submit,Riya / UG 3rd Year / 120m,3 career recommendations returned,3 recommendations returned (HTTP 200),PASS,Browser QA,
+TC-004,Roadmap,P0,Career selected,Select Full-Stack Web Developer,Full-Stack Web Developer,6-milestone roadmap generated,6 milestones generated (HTTP 200),PASS,Browser QA,
+TC-005,Roadmap,P0,Roadmap generated,Complete milestone 1,Advanced JS & ES6+,Milestone marked done; readiness increases,Readiness 10% -> 14%,PASS,Browser QA,
+TC-006,Learning,P0,Career selected,Complete 1 learning task,Master JS Async Patterns,Task marked done; readiness increases,Readiness 14% -> 19%,PASS,Browser QA,
+TC-007,Projects,P0,Career selected,Mark 1 project In Progress,Interactive Task Manager,Status updated; readiness increases,Readiness 19% -> 24%,PASS,Browser QA,
+TC-008,Opportunities,P1,Default curated list,Bookmark GSoC,Google Summer of Code,Bookmark saved and counted on Overview,Saved Opportunities 1 / 0,PASS,Browser QA,
+TC-009,AI Copilot,P0,Existing progress,Send 30 min/day internship message and click Apply,30 min/day,Overview & Weekly Plan update to 30m; milestone preserved,30 min/day & milestone preserved across refresh,PASS,Browser QA,
+TC-010,Security,P0,Running Express server,Send >20 AI requests in 60s,21 requests,HTTP 429 with Retry-After header,HTTP 429 enforced,PASS,tests/api.test.ts,
+TC-011,Supervisor,P1,Mocked Gemini,Run sanitizeModelJSON with : undefined inside string,Note: undefined,String literal preserved; unquoted undefined -> null,Passed assertion,PASS,tests/supervisor.test.ts,BUG-003
