@@ -35,13 +35,27 @@ export function getMemory(rawSessionId: string | undefined): StudentMemory {
 export function saveMemory(memory: StudentMemory): StudentMemory {
   ensureDir();
   const sid = safeSessionId(memory.sessionId);
-  memory.sessionId = sid;
-  memory.updatedAt = new Date().toISOString();
+  const snapshot: StudentMemory = {
+    ...memory,
+    sessionId: sid,
+    updatedAt: new Date().toISOString(),
+  };
   const filePath = path.join(DATA_DIR, `${sid}.json`);
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(memory, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, filePath);
-  return memory;
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, filePath);
+    return snapshot;
+  } catch (err) {
+    if (fs.existsSync(tmpPath)) {
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    throw err;
+  }
 }
 
 export function resetMemory(rawSessionId: string | undefined): StudentMemory {

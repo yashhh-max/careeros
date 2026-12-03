@@ -8,9 +8,9 @@ import helmet from 'helmet';
 import path from 'node:path';
 import fs from 'node:fs';
 import { z } from 'zod';
-import { StudentProfileSchema } from '../src/shared/types.js';
+import { StudentProfilePatchSchema } from '../src/shared/types.js';
 import { getMemory, resetMemory, saveMemory } from './services/memoryStore.js';
-import { checkGeminiHealth, generateStructuredJSON } from './services/gemini.js';
+import { generateStructuredJSON } from './services/gemini.js';
 import { generateCareerRecommendations, generateRoadmapAndPlan, runSupervisor } from './services/supervisor.js';
 
 const app = express();
@@ -97,16 +97,6 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Separate AI connectivity diagnostic endpoint
-app.get('/api/health/ai', async (_req, res) => {
-  const gemini = await checkGeminiHealth();
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    gemini,
-  });
-});
-
 // Get or reset student memory
 app.get('/api/memory', (req, res) => {
   const sid = req.header('x-session-id');
@@ -115,7 +105,7 @@ app.get('/api/memory', (req, res) => {
 
 const MemoryPatchSchema = z
   .object({
-    profile: StudentProfileSchema.partial().optional(),
+    profile: StudentProfilePatchSchema.optional(),
     recommendations: z.array(z.any()).max(50).optional(),
     roadmap: z.array(z.any()).max(100).optional(),
     targetSkills: z.array(z.string().max(120)).max(100).optional(),
@@ -157,7 +147,7 @@ app.post('/api/discover', async (req, res) => {
   try {
     const sid = req.header('x-session-id');
     const memory = getMemory(sid);
-    const parsed = StudentProfileSchema.partial().safeParse(req.body);
+    const parsed = StudentProfilePatchSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid profile input', details: parsed.error.flatten() });
       return;

@@ -11,18 +11,33 @@ export const EducationStageSchema = z.enum([
 ]);
 export type EducationStage = z.infer<typeof EducationStageSchema>;
 
+const StudentProfileFields = {
+  name: z.string(),
+  stage: EducationStageSchema,
+  interests: z.array(z.string()),
+  strengths: z.array(z.string()),
+  currentSkills: z.array(z.string()),
+  aspirations: z.string(),
+  dailyMinutes: z.number().min(10).max(600),
+  learningStyle: z.enum(['Hands-on Projects', 'Structured Courses', 'Reading & Docs', 'Mixed']),
+  selectedCareer: z.string(),
+  summaryBio: z.string(),
+};
+
 export const StudentProfileSchema = z.object({
-  name: z.string().default('Student'),
-  stage: EducationStageSchema.default('UG 2nd Year'),
-  interests: z.array(z.string()).default([]),
-  strengths: z.array(z.string()).default([]),
-  currentSkills: z.array(z.string()).default([]),
-  aspirations: z.string().default(''),
-  dailyMinutes: z.number().min(10).max(600).default(90),
-  learningStyle: z.enum(['Hands-on Projects', 'Structured Courses', 'Reading & Docs', 'Mixed']).default('Mixed'),
-  selectedCareer: z.string().default(''),
-  summaryBio: z.string().default(''),
+  name: StudentProfileFields.name.default('Student'),
+  stage: StudentProfileFields.stage.default('UG 2nd Year'),
+  interests: StudentProfileFields.interests.default([]),
+  strengths: StudentProfileFields.strengths.default([]),
+  currentSkills: StudentProfileFields.currentSkills.default([]),
+  aspirations: StudentProfileFields.aspirations.default(''),
+  dailyMinutes: StudentProfileFields.dailyMinutes.default(90),
+  learningStyle: StudentProfileFields.learningStyle.default('Mixed'),
+  selectedCareer: StudentProfileFields.selectedCareer.default(''),
+  summaryBio: StudentProfileFields.summaryBio.default(''),
 });
+
+export const StudentProfilePatchSchema = z.object(StudentProfileFields).partial();
 export type StudentProfile = z.infer<typeof StudentProfileSchema>;
 
 export interface CareerRecommendation {
