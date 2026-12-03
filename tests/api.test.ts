@@ -123,4 +123,35 @@ describe('CareerOS API', () => {
     });
     expect(supRes.status).toBe(400);
   });
+
+  it('sets rate-limit headers and enforces 429 on AI endpoints after 20 requests', async () => {
+    const rlHeaders = { ...sessionHeader('rate-limit'), 'Content-Type': 'application/json' };
+
+    const healthRes = await fetch(`${BASE_URL}/api/health`, { headers: rlHeaders });
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers.get('x-ratelimit-limit')).toBe('120');
+    expect(Number(healthRes.headers.get('x-ratelimit-remaining'))).toBeGreaterThanOrEqual(0);
+
+    for (let i = 0; i < 20; i++) {
+      const res = await fetch(`${BASE_URL}/api/supervisor`, {
+        method: 'POST',
+        headers: rlHeaders,
+        body: JSON.stringify({ message: '' }),
+      });
+      expect(res.status).toBe(400);
+    }
+
+    const blockedRes = await fetch(`${BASE_URL}/api/supervisor`, {
+      method: 'POST',
+      headers: rlHeaders,
+      body: JSON.stringify({ message: '' }),
+    });
+    expect(blockedRes.status).toBe(429);
+    expect(blockedRes.headers.get('x-ratelimit-limit')).toBe('20');
+    expect(blockedRes.headers.get('x-ratelimit-remaining')).toBe('0');
+    expect(Number(blockedRes.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    const body = (await blockedRes.json()) as { error: string; retryAfterSeconds: number };
+    expect(body.error).toContain('Too many AI requests');
+    expect(body.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+  });
 });

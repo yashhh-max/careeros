@@ -20,6 +20,75 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
+/**
+ * In-memory sliding-window rate limiter to protect API and free-tier Gemini quota.
+ */
+function createSlidingWindowRateLimiter(options: { windowMs: number; maxRequests: number; message: string }) {
+  const hits = new Map<string, number[]>();
+  const { windowMs, maxRequests, message } = options;
+
+  const cleanup = setInterval(() => {
+    const cutoff = Date.now() - windowMs;
+    for (const [key, timestamps] of hits.entries()) {
+      const recent = timestamps.filter((t) => t > cutoff);
+      if (recent.length === 0) {
+        hits.delete(key);
+      } else {
+        hits.set(key, recent);
+      }
+    }
+  }, windowMs);
+  cleanup.unref();
+
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const key = `${req.ip || 'unknown'}:${req.header('x-session-id') || 'anon'}`;
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const recent = (hits.get(key) || []).filter((t) => t > cutoff);
+
+    if (recent.length >= maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.setHeader('X-RateLimit-Limit', String(maxRequests));
+      res.setHeader('X-RateLimit-Remaining', '0');
+      res.status(429).json({ error: message, retryAfterSeconds: retryAfterSec });
+      return;
+    }
+
+    recent.push(now);
+    hits.set(key, recent);
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(maxRequests - recent.length));
+    next();
+  };
+}
+
+const apiRateLimiter = createSlidingWindowRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 120,
+  message: 'Too many API requests. Please try again shortly.',
+});
+
+const aiRateLimiter = createSlidingWindowRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 20,
+  message: 'Too many AI requests. Please slow down to protect free-tier Gemini quota.',
+});
+
+app.use('/api', apiRateLimiter);
+app.use(
+  [
+    '/api/discover',
+    '/api/select-career',
+    '/api/learning/quiz',
+    '/api/opportunities/analyze',
+    '/api/profile/ai',
+    '/api/jobs/analyze',
+    '/api/supervisor',
+  ],
+  aiRateLimiter
+);
+
 // Health check
 app.get('/api/health', async (_req, res) => {
   const gemini = await checkGeminiHealth();

@@ -1,19 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Loader2, Menu } from 'lucide-react';
 import { StudentMemory } from './shared/types';
 import { getMemory } from './lib/api';
 import { calculateReadiness } from './lib/readiness';
 import { NavTab, Sidebar } from './components/Sidebar';
-import { OverviewPage } from './pages/OverviewPage';
-import { DiscoverPage } from './pages/DiscoverPage';
-import { RoadmapPage } from './pages/RoadmapPage';
-import { LearningPage } from './pages/LearningPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { OpportunitiesPage } from './pages/OpportunitiesPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { JobsPage } from './pages/JobsPage';
-import { CopilotPage } from './pages/CopilotPage';
-import { SettingsPage } from './pages/SettingsPage';
+
+const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const DiscoverPage = lazy(() => import('./pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage })));
+const RoadmapPage = lazy(() => import('./pages/RoadmapPage').then((m) => ({ default: m.RoadmapPage })));
+const LearningPage = lazy(() => import('./pages/LearningPage').then((m) => ({ default: m.LearningPage })));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const OpportunitiesPage = lazy(() =>
+  import('./pages/OpportunitiesPage').then((m) => ({ default: m.OpportunitiesPage })),
+);
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const JobsPage = lazy(() => import('./pages/JobsPage').then((m) => ({ default: m.JobsPage })));
+const CopilotPage = lazy(() => import('./pages/CopilotPage').then((m) => ({ default: m.CopilotPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 export function App() {
   const [memory, setMemory] = useState<StudentMemory | null>(null);
@@ -61,6 +64,12 @@ export function App() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2"
+      >
+        Skip to main content
+      </a>
       <Sidebar
         activeTab={activeTab}
         onSelect={setActiveTab}
@@ -92,19 +101,27 @@ export function App() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 lg:p-8">
-          {activeTab === 'overview' && <OverviewPage memory={memory} onNavigate={setActiveTab} />}
-          {activeTab === 'discover' && (
-            <DiscoverPage memory={memory} onUpdate={setMemory} onGoRoadmap={() => setActiveTab('roadmap')} />
-          )}
-          {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={setMemory} />}
-          {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={setMemory} />}
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 focus:outline-none lg:p-8">
+          <Suspense
+            fallback={
+              <div className="flex min-h-[40vh] items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+              </div>
+            }
+          >
+            {activeTab === 'overview' && <OverviewPage memory={memory} onNavigate={setActiveTab} />}
+            {activeTab === 'discover' && (
+              <DiscoverPage memory={memory} onUpdate={setMemory} onGoRoadmap={() => setActiveTab('roadmap')} />
+            )}
+            {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={setMemory} />}
+          </Suspense>
         </main>
       </div>
     </div>

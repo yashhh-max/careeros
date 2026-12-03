@@ -24,3 +24,12 @@ npm run dev            # Runs Express (8080) + Vite (5173)
 npm run build
 npm start
 ```
+
+## Deploy for Free on Render (₹0)
+CareerOS includes a `render.yaml` Blueprint configured for a **Render Free Web Service** (`plan: free`, `env: docker`, `healthCheckPath: /api/health`, `PORT=8080`):
+1. Push this repository to GitHub.
+2. In the Render Dashboard, select **New + → Blueprint** and connect the repository.
+3. Set the `GOOGLE_API_KEY` environment variable when prompted (`sync: false` in `render.yaml`).
+4. Deploy — Render builds the `Dockerfile` and serves both the Express API and Vite SPA on port `8080`.
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full deployment and verification details.
