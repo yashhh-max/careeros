@@ -6,7 +6,7 @@ async function newCookieJar() {
   const res = await fetch(`${BASE_URL}/api/memory`);
   const cookie = (res.headers.get('set-cookie') || '').split(';')[0] || '';
   const mem = (await res.json()) as { sessionId: string; resumeDraft: string; revision: number };
-  return { headers: { 'Content-Type': 'application/json', Cookie: cookie }, mem };
+  return { headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: BASE_URL }, mem };
 }
 
 describe('CareerOS API', () => {
@@ -86,19 +86,19 @@ describe('CareerOS API', () => {
       headers,
       body: JSON.stringify({ careerTitle: 'A' }),
     });
-    expect(selectRes.status).toBe(502);
+    expect(selectRes.status).toBe(400);
 
     const quizRes = await fetch(`${BASE_URL}/api/learning/quiz`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ skill: '' }),
     });
-    expect(quizRes.status).toBe(502);
+    expect(quizRes.status).toBe(400);
   });
 
-  it('sets rate-limit headers and enforces 429 on AI endpoints after 20 requests', async () => {
+  it('sets rate-limit headers and enforces 429 on AI endpoints after 20 requests per verified guest', async () => {
     const { headers } = await newCookieJar();
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 20; i++) {
       const res = await fetch(`${BASE_URL}/api/supervisor`, {
         method: 'POST',
         headers,

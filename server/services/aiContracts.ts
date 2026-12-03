@@ -88,10 +88,10 @@ export const SelectCareerResponseSchema = z.object({
   weeklyPlan: z
     .array(
       z.object({
-        id: z.string().min(1),
-        day: z.string().min(1),
-        focus: z.string().min(1),
-        minutes: z.number().int().min(0).max(600),
+        id: z.string().trim().min(1),
+        day: z.string().trim().min(1),
+        focus: z.string().trim().min(1),
+        minutes: z.number().int().min(1).max(600),
         module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
         completed: z.literal(false).default(false),
       })
@@ -161,10 +161,10 @@ export const SupervisorResponseSchema = z.object({
       weeklyPlan: z
         .array(
           z.object({
-            id: z.string().min(1),
-            day: z.string().min(1),
-            focus: z.string().min(1),
-            minutes: z.number().int().min(0).max(600),
+            id: z.string().trim().min(1),
+            day: z.string().trim().min(1),
+            focus: z.string().trim().min(1),
+            minutes: z.number().int().min(1).max(600),
             module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
             completed: z.literal(false).default(false),
           })

@@ -24,7 +24,7 @@ async function newCookieJar() {
   const res = await fetch(`${baseUrl}/api/memory`);
   const cookie = (res.headers.get('set-cookie') || '').split(';')[0] || '';
   const mem = (await res.json()) as { revision: number };
-  return { headers: { 'Content-Type': 'application/json', Cookie: cookie }, mem };
+  return { headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: baseUrl }, mem };
 }
 
 describe('Phase B2 HTTP Integration Tests (Mocked Gemini)', () => {

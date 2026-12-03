@@ -35,7 +35,7 @@ describe('Phase C: Private Guest Session Ownership (C01-C14)', () => {
     // Guest A writes
     const putA = await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Cookie: cookieA, 'x-session-id': memB.sessionId },
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA, Origin: baseUrl, 'x-session-id': memB.sessionId },
       body: JSON.stringify({ resumeDraft: 'Secret A', expectedRevision: memA.revision }),
     });
     expect(putA.status).toBe(200);
@@ -48,18 +48,34 @@ describe('Phase C: Private Guest Session Ownership (C01-C14)', () => {
     expect(memBAfter.resumeDraft).toBe('');
   });
 
-  it('C04, C05: rejects tampered, missing, and expired credentials with 401', async () => {
+  it('C04, C05: rejects tampered, missing, and expired credentials on protected routes and replaces invalid cookies on bootstrap', async () => {
     const noCookie = await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: baseUrl },
       body: JSON.stringify({ resumeDraft: 'Hack', expectedRevision: 1 }),
     });
     expect(noCookie.status).toBe(401);
 
-    const tampered = await fetch(`${baseUrl}/api/memory`, {
+    const tamperedProtected = await fetch(`${baseUrl}/api/memory`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: 'careeros_sid=guest-fake.9999999999999.invalidsig',
+        Origin: baseUrl,
+      },
+      body: JSON.stringify({ resumeDraft: 'Hack', expectedRevision: 1 }),
+    });
+    expect(tamperedProtected.status).toBe(401);
+
+    const bootstrapTampered = await fetch(`${baseUrl}/api/memory`, {
       headers: { Cookie: 'careeros_sid=guest-fake.9999999999999.invalidsig' },
     });
-    expect(tampered.status).toBe(401);
+    expect(bootstrapTampered.status).toBe(200);
+    const replacementCookie = extractCookie(bootstrapTampered);
+    expect(replacementCookie).toContain('careeros_sid=guest-');
+    const freshMem = (await bootstrapTampered.json()) as { sessionId: string; resumeDraft: string };
+    expect(freshMem.sessionId).not.toBe('guest-fake');
+    expect(freshMem.resumeDraft).toBe('');
 
     const { token } = issueSessionToken();
     expect(verifySessionToken(token)).toBeTruthy();

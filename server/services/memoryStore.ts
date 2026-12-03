@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createEmptyMemory, StudentMemory } from '../../src/shared/types.js';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data', 'sessions');
+const VALID_SESSION_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 
 function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -10,14 +12,20 @@ function ensureDir() {
   }
 }
 
-function safeSessionId(raw: string | undefined): string {
-  const cleaned = (raw || 'default-guest').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
-  return cleaned || 'default-guest';
+function requireValidSessionId(raw: string | undefined): string {
+  if (typeof raw !== 'string') {
+    throw new Error('Session ID is required.');
+  }
+  const trimmed = raw.trim();
+  if (!VALID_SESSION_ID.test(trimmed)) {
+    throw new Error('Invalid session ID.');
+  }
+  return trimmed;
 }
 
 export function getMemory(rawSessionId: string | undefined): StudentMemory {
   ensureDir();
-  const sid = safeSessionId(rawSessionId);
+  const sid = requireValidSessionId(rawSessionId);
   const filePath = path.join(DATA_DIR, `${sid}.json`);
   if (fs.existsSync(filePath)) {
     try {
@@ -37,7 +45,7 @@ export function getMemory(rawSessionId: string | undefined): StudentMemory {
 
 export function saveMemory(memory: StudentMemory): StudentMemory {
   ensureDir();
-  const sid = safeSessionId(memory.sessionId);
+  const sid = requireValidSessionId(memory.sessionId);
   const currentRev = typeof memory.revision === 'number' && memory.revision >= 0 ? memory.revision : 0;
   const snapshot: StudentMemory = {
     ...memory,
@@ -46,7 +54,7 @@ export function saveMemory(memory: StudentMemory): StudentMemory {
     updatedAt: new Date().toISOString(),
   };
   const filePath = path.join(DATA_DIR, `${sid}.json`);
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   try {
     fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), 'utf-8');
     fs.renameSync(tmpPath, filePath);
@@ -65,7 +73,7 @@ export function saveMemory(memory: StudentMemory): StudentMemory {
 
 export function resetMemory(rawSessionId: string | undefined): StudentMemory {
   ensureDir();
-  const sid = safeSessionId(rawSessionId);
+  const sid = requireValidSessionId(rawSessionId);
   const current = getMemory(sid);
   const fresh = createEmptyMemory(sid);
   fresh.revision = current.revision;

@@ -10,11 +10,26 @@ interface Props {
 
 export const SettingsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [error, setError] = useState('');
 
   const handleReset = async () => {
-    const fresh = await resetMemory();
-    onUpdate(fresh);
-    setConfirming(false);
+    if (resetting) return;
+    setResetting(true);
+    setError('');
+    try {
+      const fresh = await resetMemory();
+      onUpdate(fresh);
+      setConfirming(false);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to reset CareerOS data. Your acknowledged state was preserved.'
+      );
+    } finally {
+      setResetting(false);
+    }
   };
 
   return (
@@ -36,26 +51,40 @@ export const SettingsPage: React.FC<Props> = ({ memory, onUpdate }) => {
         <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
           {!confirming ? (
             <button
-              onClick={() => setConfirming(true)}
+              type="button"
+              onClick={() => {
+                setError('');
+                setConfirming(true);
+              }}
               className="inline-flex items-center gap-2 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30"
             >
               <Trash2 className="h-4 w-4" /> Reset All CareerOS Data
             </button>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
+                type="button"
                 onClick={handleReset}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                disabled={resetting}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
               >
-                Confirm Delete & Reset
+                {resetting ? 'Resetting...' : 'Confirm Delete & Reset'}
               </button>
               <button
+                type="button"
                 onClick={() => setConfirming(false)}
-                className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-400"
+                disabled={resetting}
+                className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-60 dark:text-slate-400"
               >
                 Cancel
               </button>
             </div>
+          )}
+
+          {error && (
+            <p role="alert" aria-live="assertive" className="mt-3 text-xs font-medium text-red-600 dark:text-red-400">
+              {error}
+            </p>
           )}
         </div>
       </div>

@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2, Menu } from 'lucide-react';
 import { StudentMemory } from './shared/types';
-import { getMemory } from './lib/api';
+import { acceptAcknowledgedMemory, clearObsoleteBackup, getMemory } from './lib/api';
 import { calculateReadiness } from './lib/readiness';
 import { NavTab, Sidebar } from './components/Sidebar';
 
@@ -25,15 +25,35 @@ export function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [error, setError] = useState('');
 
+  const handleMemoryUpdate = useCallback((candidate: StudentMemory) => {
+    const accepted = acceptAcknowledgedMemory(candidate);
+    if (accepted) {
+      setMemory(accepted);
+    }
+  }, []);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
 
   useEffect(() => {
+    clearObsoleteBackup();
+    let cancelled = false;
     getMemory()
-      .then(setMemory)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load CareerOS'));
-  }, []);
+      .then((loaded) => {
+        if (!cancelled) {
+          handleMemoryUpdate(loaded);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load CareerOS');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [handleMemoryUpdate]);
 
   if (error) {
     return (
@@ -111,16 +131,16 @@ export function App() {
           >
             {activeTab === 'overview' && <OverviewPage memory={memory} onNavigate={setActiveTab} />}
             {activeTab === 'discover' && (
-              <DiscoverPage memory={memory} onUpdate={setMemory} onGoRoadmap={() => setActiveTab('roadmap')} />
+              <DiscoverPage memory={memory} onUpdate={handleMemoryUpdate} onGoRoadmap={() => setActiveTab('roadmap')} />
             )}
-            {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={setMemory} />}
-            {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={setMemory} />}
+            {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={handleMemoryUpdate} />}
           </Suspense>
         </main>
       </div>

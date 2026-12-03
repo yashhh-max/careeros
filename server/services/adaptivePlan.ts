@@ -10,9 +10,45 @@ const VALID_DAYS = new Set([
   'sun', 'sunday',
 ]);
 
+const VALID_MODULES = new Set(['Learning', 'Projects', 'Roadmap', 'Applications']);
+
 export interface ScheduleValidationResult {
   valid: boolean;
   reason?: string;
+}
+
+export function validateWeeklyItemShape(item: unknown): { valid: boolean; reason?: string; dayKey?: string } {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return { valid: false, reason: 'weeklyPlan item must be an object.' };
+  }
+  const candidate = item as Record<string, unknown>;
+  if (typeof candidate.id !== 'string' || !candidate.id.trim() || candidate.id.length > 128) {
+    return { valid: false, reason: 'weeklyPlan item must have a non-empty string id.' };
+  }
+  if (typeof candidate.day !== 'string' || !VALID_DAYS.has(candidate.day.trim().toLowerCase())) {
+    return { valid: false, reason: `Invalid weekday: ${String(candidate.day)}` };
+  }
+  if (typeof candidate.focus !== 'string' || !candidate.focus.trim() || candidate.focus.length > 500) {
+    return { valid: false, reason: `Invalid focus for ${candidate.day}.` };
+  }
+  if (
+    typeof candidate.minutes !== 'number' ||
+    !Number.isInteger(candidate.minutes) ||
+    candidate.minutes < 1 ||
+    candidate.minutes > 600
+  ) {
+    return {
+      valid: false,
+      reason: `Invalid duration (${String(candidate.minutes)}) for ${candidate.day}; must be a positive integer between 1 and 600.`,
+    };
+  }
+  if (typeof candidate.module !== 'string' || !VALID_MODULES.has(candidate.module)) {
+    return { valid: false, reason: `Invalid module: ${String(candidate.module)}` };
+  }
+  if (typeof candidate.completed !== 'boolean') {
+    return { valid: false, reason: `Invalid completed flag for ${candidate.id}.` };
+  }
+  return { valid: true, dayKey: candidate.day.trim().toLowerCase().slice(0, 3) };
 }
 
 export function validateAdaptiveSchedule(
@@ -23,7 +59,7 @@ export function validateAdaptiveSchedule(
   if (!Number.isInteger(dailyMinutes) || dailyMinutes < 10 || dailyMinutes > 600) {
     return { valid: false, reason: 'dailyMinutes must be an integer between 10 and 600.' };
   }
-  if (weeklyPlan.length > 21) {
+  if (!Array.isArray(weeklyPlan) || weeklyPlan.length > 21) {
     return { valid: false, reason: 'weeklyPlan exceeds maximum allowed items.' };
   }
 
@@ -31,7 +67,11 @@ export function validateAdaptiveSchedule(
   const perDayMinutes = new Map<string, number>();
 
   for (const item of weeklyPlan) {
-    if (!item.id || seenIds.has(item.id)) {
+    const shape = validateWeeklyItemShape(item);
+    if (!shape.valid || !shape.dayKey) {
+      return { valid: false, reason: shape.reason };
+    }
+    if (seenIds.has(item.id)) {
       return { valid: false, reason: `Duplicate or empty weeklyPlan id: ${item.id}` };
     }
     if (completedIds.has(item.id)) {
@@ -39,26 +79,44 @@ export function validateAdaptiveSchedule(
     }
     seenIds.add(item.id);
 
-    const dayKey = item.day.trim().toLowerCase().slice(0, 3);
-    if (!VALID_DAYS.has(item.day.trim().toLowerCase())) {
-      return { valid: false, reason: `Invalid weekday: ${item.day}` };
-    }
-
-    if (!Number.isInteger(item.minutes) || item.minutes < 1) {
-      return { valid: false, reason: `Invalid duration (${item.minutes}) for ${item.day}; must be >= 1 minute.` };
-    }
-
     if (!item.completed) {
-      const nextTotal = (perDayMinutes.get(dayKey) || 0) + item.minutes;
+      const nextTotal = (perDayMinutes.get(shape.dayKey) || 0) + item.minutes;
       if (nextTotal > dailyMinutes) {
         return {
           valid: false,
           reason: `Aggregate workload on ${item.day} (${nextTotal}m) exceeds daily budget (${dailyMinutes}m).`,
         };
       }
-      perDayMinutes.set(dayKey, nextTotal);
+      perDayMinutes.set(shape.dayKey, nextTotal);
     }
   }
 
   return { valid: true };
+}
+
+export function validateWeeklyPlanState(weeklyPlan: WeeklyPlanItem[], dailyMinutes: number): ScheduleValidationResult {
+  if (!Array.isArray(weeklyPlan) || weeklyPlan.length > 30) {
+    return { valid: false, reason: 'weeklyPlan must be an array of at most 30 items.' };
+  }
+  const seenAllIds = new Set<string>();
+  const completedIds = new Set<string>();
+  const pendingItems: WeeklyPlanItem[] = [];
+
+  for (const item of weeklyPlan) {
+    const shape = validateWeeklyItemShape(item);
+    if (!shape.valid) {
+      return { valid: false, reason: shape.reason };
+    }
+    if (seenAllIds.has(item.id)) {
+      return { valid: false, reason: `Duplicate weeklyPlan id: ${item.id}` };
+    }
+    seenAllIds.add(item.id);
+    if (item.completed) {
+      completedIds.add(item.id);
+    } else {
+      pendingItems.push(item);
+    }
+  }
+
+  return validateAdaptiveSchedule(pendingItems, dailyMinutes, completedIds);
 }

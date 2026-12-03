@@ -18,7 +18,7 @@ const StudentProfileFields = {
   strengths: z.array(z.string()),
   currentSkills: z.array(z.string()),
   aspirations: z.string(),
-  dailyMinutes: z.number().min(10).max(600),
+  dailyMinutes: z.number().int().min(10).max(600),
   learningStyle: z.enum(['Hands-on Projects', 'Structured Courses', 'Reading & Docs', 'Mixed']),
   selectedCareer: z.string(),
   summaryBio: z.string(),

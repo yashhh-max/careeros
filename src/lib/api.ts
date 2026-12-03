@@ -1,25 +1,79 @@
 import { StudentMemory } from '../shared/types';
 
-const BACKUP_KEY = 'careeros_memory_backup';
+export const OBSOLETE_BACKUP_KEY = 'careeros_memory_backup';
 
-function saveLocalBackup(memory: StudentMemory) {
+interface MemoryMeta {
+  opResetOrder: number;
+  isReset: boolean;
+}
+
+let completedResetOrder = 0;
+let acknowledgedMemory: StudentMemory | null = null;
+const memoryMetaMap = new WeakMap<StudentMemory, MemoryMeta>();
+
+export function clearObsoleteBackup(): void {
   try {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify(memory));
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(OBSOLETE_BACKUP_KEY);
+    }
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage access errors
   }
 }
 
-function loadLocalBackup(): StudentMemory | null {
-  try {
-    const raw = localStorage.getItem(BACKUP_KEY);
-    return raw ? (JSON.parse(raw) as StudentMemory) : null;
-  } catch {
+if (typeof window !== 'undefined') {
+  clearObsoleteBackup();
+}
+
+function tagMemory(memory: StudentMemory, meta: MemoryMeta): void {
+  memoryMetaMap.set(memory, meta);
+}
+
+/**
+ * Centralized acceptance gate for acknowledged server memory.
+ * Rejects stale pre-reset responses (including late responses from any page),
+ * cross-session responses, and decreasing revisions.
+ */
+export function acceptAcknowledgedMemory(
+  candidate: StudentMemory,
+  explicitMeta?: Partial<MemoryMeta>
+): StudentMemory | null {
+  if (!candidate || typeof candidate !== 'object' || typeof candidate.sessionId !== 'string') {
     return null;
   }
+  const recorded = memoryMetaMap.get(candidate);
+  const opResetOrder = explicitMeta?.opResetOrder ?? recorded?.opResetOrder ?? completedResetOrder;
+  const isReset = explicitMeta?.isReset ?? recorded?.isReset ?? false;
+
+  if (!isReset && opResetOrder < completedResetOrder) {
+    return null;
+  }
+
+  if (acknowledgedMemory) {
+    if (!isReset && candidate.sessionId !== acknowledgedMemory.sessionId) {
+      return null;
+    }
+    if (candidate.revision < acknowledgedMemory.revision) {
+      return null;
+    }
+  }
+
+  acknowledgedMemory = candidate;
+  tagMemory(candidate, { opResetOrder, isReset });
+  return candidate;
+}
+
+export function getAcknowledgedMemory(): StudentMemory | null {
+  return acknowledgedMemory;
+}
+
+export function resetClientMemoryCoordinator(): void {
+  completedResetOrder = 0;
+  acknowledgedMemory = null;
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const startedAtResetOrder = completedResetOrder;
   const res = await fetch(path, {
     ...options,
     credentials: 'same-origin',
@@ -33,40 +87,36 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   if (data && typeof data === 'object' && 'memory' in data && data.memory) {
-    saveLocalBackup(data.memory as StudentMemory);
+    const mem = data.memory as StudentMemory;
+    tagMemory(mem, { opResetOrder: startedAtResetOrder, isReset: false });
+    acceptAcknowledgedMemory(mem, { opResetOrder: startedAtResetOrder, isReset: false });
   }
   return data as T;
 }
 
 export const getMemory = async (): Promise<StudentMemory> => {
+  clearObsoleteBackup();
+  const startedAtResetOrder = completedResetOrder;
   const serverMem = await apiFetch<StudentMemory>('/api/memory');
-  const isServerEmpty =
-    !serverMem.profile.selectedCareer &&
-    serverMem.roadmap.length === 0 &&
-    serverMem.applications.length === 0 &&
-    !serverMem.resumeDraft;
-
-  if (isServerEmpty) {
-    const backup = loadLocalBackup();
-    if (backup && (backup.profile.selectedCareer || backup.roadmap.length > 0 || backup.resumeDraft)) {
-      const { sessionId: _sid, updatedAt: _ua, revision: _rev, ...patch } = backup;
-      return saveMemory(patch, serverMem.revision);
-    }
-  }
-  saveLocalBackup(serverMem);
-  return serverMem;
+  tagMemory(serverMem, { opResetOrder: startedAtResetOrder, isReset: false });
+  return acceptAcknowledgedMemory(serverMem, { opResetOrder: startedAtResetOrder, isReset: false }) ?? (acknowledgedMemory as StudentMemory);
 };
 
 export const saveMemory = async (memory: Partial<StudentMemory>, expectedRevision: number): Promise<StudentMemory> => {
+  const startedAtResetOrder = completedResetOrder;
   const saved = await apiFetch<StudentMemory>('/api/memory', {
     method: 'PUT',
     body: JSON.stringify({ ...memory, expectedRevision }),
   });
-  saveLocalBackup(saved);
-  return saved;
+  tagMemory(saved, { opResetOrder: startedAtResetOrder, isReset: false });
+  return acceptAcknowledgedMemory(saved, { opResetOrder: startedAtResetOrder, isReset: false }) ?? (acknowledgedMemory as StudentMemory);
 };
 
 export const resetMemory = async (): Promise<StudentMemory> => {
-  localStorage.removeItem(BACKUP_KEY);
-  return apiFetch<StudentMemory>('/api/memory', { method: 'DELETE' });
+  clearObsoleteBackup();
+  const fresh = await apiFetch<StudentMemory>('/api/memory', { method: 'DELETE' });
+  completedResetOrder += 1;
+  const meta: MemoryMeta = { opResetOrder: completedResetOrder, isReset: true };
+  tagMemory(fresh, meta);
+  return acceptAcknowledgedMemory(fresh, meta) ?? fresh;
 };

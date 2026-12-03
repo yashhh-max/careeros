@@ -70,14 +70,12 @@ describe('memoryStore', () => {
     expect(afterReset.profile.selectedCareer).toBe('');
   });
 
-  it('sanitizes unsafe session IDs to prevent path traversal', () => {
+  it('rejects unsafe and missing session IDs instead of path traversal or default-guest fallback', () => {
     const unsafe = `../${RUN_ID}-evil!@#`;
-    const sanitized = `${RUN_ID}-evil`;
-    track(sanitized);
-
-    const mem = getMemory(unsafe);
-    expect(mem.sessionId).toBe(sanitized);
-    expect(fs.existsSync(path.join(DATA_DIR, `${sanitized}.json`))).toBe(true);
+    expect(() => getMemory(unsafe)).toThrow('Invalid session ID.');
+    expect(() => getMemory('')).toThrow('Invalid session ID.');
+    expect(() => getMemory(undefined)).toThrow('Session ID is required.');
+    expect(fs.existsSync(path.join(DATA_DIR, 'default-guest.json'))).toBe(false);
   });
 
   it('falls back to fresh memory when session file contains corrupted JSON', () => {

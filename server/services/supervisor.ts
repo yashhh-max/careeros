@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   CareerRecommendation,
   LearningTask,
@@ -11,33 +10,8 @@ import { generateStructuredJSON } from './gemini.js';
 import {
   DiscoverResponseSchema,
   SelectCareerResponseSchema,
+  SupervisorResponseSchema,
 } from './aiContracts.js';
-
-const SupervisorResponseSchema = z.object({
-  reply: z.string().min(1),
-  routedRole: z.string().min(1),
-  nextBestAction: z.string().min(1),
-  proposedChanges: z
-    .object({
-      dailyMinutes: z.number().min(10).max(600).nullable().optional(),
-      weeklyPlan: z
-        .array(
-          z.object({
-            id: z.string(),
-            day: z.string(),
-            focus: z.string(),
-            minutes: z.number().min(0).max(600),
-            module: z.enum(['Learning', 'Projects', 'Roadmap', 'Applications']),
-            completed: z.boolean().default(false),
-          })
-        )
-        .nullable()
-        .optional(),
-      roadmapAdjustmentNote: z.string().nullable().optional(),
-    })
-    .nullable()
-    .optional(),
-});
 
 export async function generateCareerRecommendations(memory: StudentMemory): Promise<CareerRecommendation[]> {
   const sys = `You are the CareerOS Career Discovery Agent.
@@ -71,6 +45,10 @@ export async function generateRoadmapAndPlan(memory: StudentMemory): Promise<{
   weeklyPlan: WeeklyPlanItem[];
 }> {
   const completedMilestones = memory.roadmap.filter((m) => m.completed);
+  const completedTasks = memory.learningTasks.filter((t) => t.completed);
+  const completedProjects = memory.projects.filter((p) => p.status === 'Completed');
+  const completedWeekly = memory.weeklyPlan.filter((w) => w.completed);
+
   const sys = `You are the CareerOS Roadmap, Learning & Project Architect.
 Create a cohesive plan for the student's selected career: "${memory.profile.selectedCareer || 'Software & AI Engineering'}".
 Respect their daily time budget (${memory.profile.dailyMinutes} min/day) and stage (${memory.profile.stage}).
@@ -85,7 +63,9 @@ Return JSON with keys:
   const prompt = `Career Goal: ${memory.profile.selectedCareer}
 Stage: ${memory.profile.stage}
 Current Skills: ${memory.profile.currentSkills.join(', ') || 'Beginner'}
-Already Completed Milestones (preserve these): ${completedMilestones.map((m) => m.title).join(', ') || 'None'}`;
+Already Completed Milestones (preserve these): ${completedMilestones.map((m) => m.title).join(', ') || 'None'}
+Already Completed Learning Tasks (preserve these): ${completedTasks.map((t) => t.title).join(', ') || 'None'}
+Already Completed Projects (preserve these): ${completedProjects.map((p) => p.title).join(', ') || 'None'}`;
 
   const raw = await generateStructuredJSON<unknown>(sys, prompt);
   const parsed = SelectCareerResponseSchema.safeParse(raw);
@@ -94,12 +74,16 @@ Already Completed Milestones (preserve these): ${completedMilestones.map((m) => 
   }
   const res = parsed.data;
 
+  const completedMilestoneIds = new Set(completedMilestones.map((m) => m.id));
+  const completedTaskIds = new Set(completedTasks.map((t) => t.id));
+  const completedProjectIds = new Set(completedProjects.map((p) => p.id));
+
   return {
-    roadmap: [...completedMilestones, ...res.roadmap],
+    roadmap: [...completedMilestones, ...res.roadmap.filter((m) => !completedMilestoneIds.has(m.id))],
     targetSkills: res.targetSkills,
-    learningTasks: res.learningTasks,
-    projects: res.projects,
-    weeklyPlan: res.weeklyPlan,
+    learningTasks: [...completedTasks, ...res.learningTasks.filter((t) => !completedTaskIds.has(t.id))],
+    projects: [...completedProjects, ...res.projects.filter((p) => !completedProjectIds.has(p.id))],
+    weeklyPlan: [...completedWeekly, ...res.weeklyPlan],
   };
 }
 
