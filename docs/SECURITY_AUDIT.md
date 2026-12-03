@@ -1,7 +1,11 @@
 # CareerOS Security Audit (`docs/SECURITY_AUDIT.md`)
 
-**Auditor:** `sec-auditor`  
-**Date:** 2026-12-03  
+> **Historical Audit Artifact (First Appeared in `b55e5cd`):**
+>
+> This report first appeared in commit `b55e5cd` and its Git history check references commit `d388c01` (`d388c01` was not the report revision). It documents an earlier point-in-time security audit (when the test suite had 3 test files / 11 tests and before later hardening such as signed `careeros_sid` cookies, `APP_ORIGIN` enforcement, `TRUST_PROXY=1`, optimistic `revision` concurrency, `proposalStore.ts`, and the production-verified `56f222d` 57-test baseline). Preserved for historical reference; see [README.md](../README.md) and [docs/ARCHITECTURE.md](./ARCHITECTURE.md) for current architecture and controls.
+
+**Auditor:** `sec-auditor`
+**Date:** 2026-12-03
 **Scope:** Frontend bundle (`dist/`), Git history, Express API (`server/index.ts`), Session Store (`server/services/memoryStore.ts`), AI Supervisor & Gemini integration (`server/services/supervisor.ts`, `server/services/gemini.ts`), and `npm audit` dependencies.
 
 3. **[MEDIUM - FIXED] Rate Limiting & Quota Protection (`server/index.ts`)**

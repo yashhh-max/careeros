@@ -1,5 +1,7 @@
 # CareerOS — Final Evaluation Readiness (`docs/FINAL_EVALUATION_READINESS.md`)
 
+> **Historical Snapshot:** This document is a point-in-time readiness snapshot and is preserved as-is for historical reference.
+
 ## 1. Deployment & Hosting Readiness (Render Free Web Service — ₹0)
 - **Blueprint (`render.yaml`)**: Configured with `type: web`, `env: docker`, `plan: free`, `healthCheckPath: /api/health`, `PORT=8080`, `NODE_ENV=production`, `GEMINI_MODEL=gemini-2.5-flash`, and `GOOGLE_API_KEY` (`sync: false`).
 - **Single-Container Build (`Dockerfile`)**: Multi-stage `node:22-slim` build producing `dist/` (Vite SPA) and `dist-server/` (Express API) served together on port `8080`.

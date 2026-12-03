@@ -1,5 +1,7 @@
 # Evaluation Baseline — CareerOS
 
+> **Historical Snapshot:** This document is a point-in-time evaluation snapshot from 2026-12-03 and is preserved as-is for historical reference.
+
 **Date:** 2026-12-03  
 **Scope:** Baseline verification of TypeScript compilation, unused-symbol checks, and automated tests across `src/` and `server/`.
 

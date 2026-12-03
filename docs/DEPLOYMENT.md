@@ -1,42 +1,49 @@
 # CareerOS — Render Free Web Service Deployment Guide (`docs/DEPLOYMENT.md`)
 
-CareerOS is configured for **₹0 / Free Tier** deployment on **Render** using a single Docker container (`Dockerfile` + `render.yaml`) that serves both the Express API and the built Vite SPA on `0.0.0.0:$PORT` (`8080`).
+**Official Public URL:** https://careeros-1-ebek.onrender.com
 
-## Prerequisites
-- A GitHub repository containing this project
-- A free [Render](https://render.com) account (no credit card required for Free Web Services)
-- A Gemini API key (`GOOGLE_API_KEY`)
-- A stable `SESSION_SIGNING_KEY` generated from at least 32 random bytes:
+CareerOS runs as a **₹0 / Free Tier** Docker Web Service on **Render** (`Dockerfile`), serving both the Express API (`/api/*`) and the built Vite SPA (`dist/`) on `0.0.0.0:$PORT` (`8080`).
+
+---
+
+## 1. Updating & Operating the Existing Render Service (Preferred)
+
+CareerOS is already provisioned on Render at **https://careeros-1-ebek.onrender.com**. Prefer updating and redeploying the existing Render Web Service rather than creating a duplicate Blueprint service.
+
+### Required Service Settings & Environment Variables
+In the existing Render service's **Environment** tab, verify:
+- `NODE_ENV=production`
+- `PORT=8080`
+- `TRUST_PROXY=1`
+- `GEMINI_MODEL=gemini-3.5-flash-lite` — Preserve the deployed `gemini-3.5-flash-lite` value on the existing Render service (independently verified; also the server default if unset)
+- `GOOGLE_API_KEY` — Server-side Gemini API key
+- `SESSION_SIGNING_KEY` — Stable random secret from at least 32 random bytes (64 hex chars; server fails fast at startup in production if missing or weak):
   ```bash
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   ```
+- `APP_ORIGIN=https://careeros-1-ebek.onrender.com` — Exact public HTTPS origin with no trailing slash
 
-## 1. Deploy via Render Blueprint (`render.yaml`)
-`render.yaml` defines the web service with:
-- `plan: free` (₹0/month)
-- `env: docker` (builds from `Dockerfile`)
-- `healthCheckPath: /api/health`
-- `PORT=8080`, `NODE_ENV=production`, `TRUST_PROXY=1`, `GEMINI_MODEL=gemini-2.5-flash`
-- `GOOGLE_API_KEY` (`sync: false`, set securely in Render Dashboard)
-- `SESSION_SIGNING_KEY` (`sync: false`, set securely in Render Dashboard; server fails fast at startup in production if missing or under 32 random bytes)
-- `APP_ORIGIN` (`sync: false`, set to your exact public HTTPS origin, e.g. `https://careeros.onrender.com`)
+To deploy updates, push the target branch to GitHub (or trigger **Manual Deploy** in the Render Dashboard) so the existing service rebuilds from `Dockerfile`.
 
-Steps:
-1. Push your code to GitHub.
-2. Open the Render Dashboard and click **New + → Blueprint**.
-3. Connect your GitHub repository; Render will detect `render.yaml`.
-4. When prompted, enter:
-   - `GOOGLE_API_KEY`
-   - `SESSION_SIGNING_KEY` (64 hex chars / >= 32 random bytes)
-   - `APP_ORIGIN` (your exact `https://<service>.onrender.com` URL without a trailing slash)
-5. Click **Apply** to start the build and deploy.
+---
 
-> **Operational Notes & Limitations:**
-> - **Proxy Trust:** `TRUST_PROXY=1` trusts exactly 1 reverse-proxy hop (Render's load balancer) so `req.ip` reflects the client IP without blindly trusting arbitrary `X-Forwarded-For` hops. Set `TRUST_PROXY=0` when running directly without a reverse proxy.
-> - **Origin Enforcement:** Mutations and AI endpoints reject untrusted browser `Origin` headers with `403`. In local Vite development use `APP_ORIGIN=http://localhost:5173`; in production set `APP_ORIGIN` to the exact deployed HTTPS origin.
-> - **Ephemeral Disk & Cold Starts:** Render Free Web Services spin down after 15 minutes of inactivity (~30–60s cold start) and reset `.data/sessions/` local disk on redeploy/restart. Rate-limit counters and 15-minute AI proposals are stored in single-instance memory.
+## 2. Fresh Provisioning via Render Blueprint (`render.yaml`, Secondary)
 
-## 2. Local Docker Verification
+Only if you need to provision a brand-new Render service from scratch:
+1. Push this repository to GitHub.
+2. In the Render Dashboard, select **New + → Blueprint** and connect the repository; Render detects `render.yaml` (`plan: free`, `env: docker`, `healthCheckPath: /api/health`, `PORT=8080`, `TRUST_PROXY=1`, and Blueprint default `GEMINI_MODEL=gemini-2.5-flash` for fresh provisioning only).
+3. Supply the `sync: false` secrets (`GOOGLE_API_KEY`, `SESSION_SIGNING_KEY`, and `APP_ORIGIN` matching your service's exact `https://...` URL) and click **Apply**.
+
+---
+
+## 3. Operational Notes & Limitations
+- **Proxy Trust:** `TRUST_PROXY=1` trusts exactly 1 reverse-proxy hop (Render's load balancer) so `req.ip` reflects the client IP without blindly trusting arbitrary `X-Forwarded-For` headers. Set `TRUST_PROXY=0` when running directly without a reverse proxy.
+- **Origin Enforcement:** Mutations and AI endpoints reject untrusted browser `Origin` headers with `403`. In local Vite development use `APP_ORIGIN=http://localhost:5173`; in production set `APP_ORIGIN=https://careeros-1-ebek.onrender.com`.
+- **Ephemeral Disk & Cold Starts:** Render Free Web Services spin down after ~15 minutes of inactivity (~30–60s cold start) and reset `.data/sessions/` local disk on redeploy or container restart. Rate-limit windows and 15-minute AI supervisor proposals (`proposalStore.ts`) live in single-instance Node memory.
+
+---
+
+## 4. Local Docker Verification
 ```bash
 docker build -t careeros .
 docker run -p 8080:8080 \
@@ -47,6 +54,8 @@ docker run -p 8080:8080 \
   careeros
 ```
 
-## 3. Post-Deploy Verification
-1. Check `GET /api/health` on your `https://<service>.onrender.com` URL and confirm `{ "status": "ok" }`.
-2. Open the root URL in a browser and verify the CareerOS SPA loads, receives an `HttpOnly` `careeros_sid` cookie from `/api/memory`, and can perform a mutation matching `APP_ORIGIN`.
+---
+
+## 5. Post-Deploy Verification
+1. Check `GET https://careeros-1-ebek.onrender.com/api/health` and confirm `{ "status": "ok", "timestamp": "..." }`.
+2. Open `https://careeros-1-ebek.onrender.com` in a browser and verify the CareerOS SPA loads, receives an `HttpOnly` `careeros_sid` cookie from `GET /api/memory`, and can perform a mutation matching `APP_ORIGIN`.
