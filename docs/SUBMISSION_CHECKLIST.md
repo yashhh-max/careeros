@@ -22,7 +22,7 @@
 >
 > My favorite part: **adaptive planning**. Tell CareerOS *"I started an internship and only have 30 minutes a day"* and it preserves your completed milestones while re-balancing your weekly plan across every module.
 >
-> 🔗 GitHub: `<YOUR_PUBLIC_GITHUB_URL>`  
-> 🚀 Live App (Cloud Run): `<YOUR_CLOUD_RUN_URL>`  
+> 🔗 GitHub: https://github.com/yashhh-max/careeros  
+> 🚀 Live App (Render Free Web Service): https://careeros-1-ebek.onrender.com  
 >
 > #PromptWars #InTheLoop #CareerOS #BuildWithAI
