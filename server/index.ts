@@ -3,7 +3,6 @@ if (!process.env.VITEST) {
   dotenv.config({ override: true });
 }
 import express from 'express';
-import cors from 'cors';
 import helmet from 'helmet';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -21,12 +20,22 @@ import {
 import { generateCareerRecommendations, generateRoadmapAndPlan, runSupervisor } from './services/supervisor.js';
 import { validateAdaptiveSchedule } from './services/adaptivePlan.js';
 import { createProposal, getProposal, invalidateSessionProposals, markProposalApplied } from './services/proposalStore.js';
+import {
+  buildSessionCookie,
+  COOKIE_NAME,
+  getSigningKey,
+  issueSessionToken,
+  parseCookies,
+  verifySessionToken,
+} from './services/sessionAuth.js';
+
+// Validate signing key at startup (fails fast in production if missing)
+getSigningKey();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
 /**
@@ -108,9 +117,32 @@ app.get('/api/health', (_req, res) => {
 
 // Get or reset student memory
 app.get('/api/memory', (req, res) => {
-  const sid = req.header('x-session-id');
+  res.setHeader('Cache-Control', 'no-store');
+  const cookies = parseCookies(req.header('cookie'));
+  const rawToken = cookies[COOKIE_NAME];
+  let sid = verifySessionToken(rawToken);
+  if (rawToken && !sid) {
+    res.status(401).json({ error: 'Invalid or expired session credential.' });
+    return;
+  }
+  if (!sid) {
+    const issued = issueSessionToken();
+    sid = issued.sid;
+    res.setHeader('Set-Cookie', buildSessionCookie(issued.token, process.env.NODE_ENV === 'production'));
+  }
   res.json(getMemory(sid));
 });
+
+function requireVerifiedSession(req: express.Request, res: express.Response): string | null {
+  res.setHeader('Cache-Control', 'no-store');
+  const cookies = parseCookies(req.header('cookie'));
+  const sid = verifySessionToken(cookies[COOKIE_NAME]);
+  if (!sid) {
+    res.status(401).json({ error: 'Valid guest session cookie required.' });
+    return null;
+  }
+  return sid;
+}
 
 const MemoryPatchSchema = z
   .object({
@@ -130,7 +162,8 @@ const MemoryPatchSchema = z
   .strict();
 
 app.put('/api/memory', (req, res) => {
-  const sid = req.header('x-session-id');
+  const sid = requireVerifiedSession(req, res);
+  if (!sid) return;
   const parsed = MemoryPatchSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid memory payload', details: parsed.error.flatten() });
@@ -165,7 +198,8 @@ app.put('/api/memory', (req, res) => {
 });
 
 app.delete('/api/memory', (req, res) => {
-  const sid = req.header('x-session-id');
+  const sid = requireVerifiedSession(req, res);
+  if (!sid) return;
   const reset = resetMemory(sid);
   invalidateSessionProposals(reset.sessionId);
   res.json(reset);
@@ -174,7 +208,8 @@ app.delete('/api/memory', (req, res) => {
 // Module 1: Career Discovery
 app.post('/api/discover', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const memory = getMemory(sid);
     const parsed = StudentProfilePatchSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -201,7 +236,8 @@ app.post('/api/discover', async (req, res) => {
 // Select career & seed Roadmap + Learning + Projects + Weekly Plan
 app.post('/api/select-career', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const { careerTitle } = z.object({ careerTitle: z.string().min(2) }).parse(req.body);
     const memory = getMemory(sid);
     const baseRev = memory.revision;
@@ -243,7 +279,8 @@ app.post('/api/learning/quiz', async (req, res) => {
 // Module 5: Opportunity URL/Text Analyzer
 app.post('/api/opportunities/analyze', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const memory = getMemory(sid);
     const baseRev = memory.revision;
     const { text, url } = z.object({ text: z.string().min(5), url: z.string().optional() }).parse(req.body);
@@ -275,7 +312,8 @@ app.post('/api/opportunities/analyze', async (req, res) => {
 // Module 6: Professional Identity (Resume Review & Mock Interview)
 app.post('/api/profile/ai', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const memory = getMemory(sid);
     const { mode, resumeText } = z
       .object({ mode: z.enum(['resume-review', 'mock-interview']), resumeText: z.string().optional() })
@@ -300,7 +338,8 @@ app.post('/api/profile/ai', async (req, res) => {
 // Module 7: Job Description Analyzer
 app.post('/api/jobs/analyze', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const memory = getMemory(sid);
     const baseRev = memory.revision;
     const { role, company, jdText, url } = z
@@ -343,7 +382,8 @@ app.post('/api/jobs/analyze', async (req, res) => {
 // Module 8: Central AI Supervisor
 app.post('/api/supervisor', async (req, res) => {
   try {
-    const sid = req.header('x-session-id');
+    const sid = requireVerifiedSession(req, res);
+    if (!sid) return;
     const memory = getMemory(sid);
     const parsed = z.object({ message: z.string().min(1).max(2000) }).safeParse(req.body);
     if (!parsed.success) {
@@ -377,7 +417,8 @@ app.post('/api/supervisor', async (req, res) => {
 
 // Apply server-owned supervisor proposal transactionally
 app.post('/api/supervisor/apply', (req, res) => {
-  const sid = req.header('x-session-id');
+  const sid = requireVerifiedSession(req, res);
+  if (!sid) return;
   const parsed = z
     .object({
       proposalId: z.string().min(1),

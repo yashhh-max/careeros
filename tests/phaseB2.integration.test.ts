@@ -20,13 +20,16 @@ beforeAll(async () => {
   baseUrl = 'http://127.0.0.1:19422';
 });
 
+async function newCookieJar() {
+  const res = await fetch(`${baseUrl}/api/memory`);
+  const cookie = (res.headers.get('set-cookie') || '').split(';')[0] || '';
+  const mem = (await res.json()) as { revision: number };
+  return { headers: { 'Content-Type': 'application/json', Cookie: cookie }, mem };
+}
+
 describe('Phase B2 HTTP Integration Tests (Mocked Gemini)', () => {
   it('T01-T04: revision consistency, missing expectedRevision (400), stale (409), competing writes', async () => {
-    const sid = `b2-rev-${Date.now()}`;
-    const h = { 'Content-Type': 'application/json', 'x-session-id': sid };
-
-    const r1 = await fetch(`${baseUrl}/api/memory`, { headers: h });
-    const m1 = (await r1.json()) as { revision: number };
+    const { headers: h, mem: m1 } = await newCookieJar();
     const r2 = await fetch(`${baseUrl}/api/memory`, { headers: h });
     const m2 = (await r2.json()) as { revision: number };
     expect(m1.revision).toBe(m2.revision);
@@ -55,8 +58,7 @@ describe('Phase B2 HTTP Integration Tests (Mocked Gemini)', () => {
   });
 
   it('T11, T17, T20, T21: invalid schedule produces no proposalId; valid proposal applies once; reset invalidates', async () => {
-    const sid = `b2-prop-${Date.now()}`;
-    const h = { 'Content-Type': 'application/json', 'x-session-id': sid };
+    const { headers: h } = await newCookieJar();
 
     // T11: Invalid schedule (20 + 20 on Mon with 30m budget) -> no proposalId
     mockGenerateContent.mockResolvedValueOnce({

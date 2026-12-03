@@ -22,11 +22,16 @@ beforeAll(async () => {
   baseUrl = 'http://127.0.0.1:19423';
 });
 
+async function newCookieJar() {
+  const res = await fetch(`${baseUrl}/api/memory`);
+  const cookie = (res.headers.get('set-cookie') || '').split(';')[0] || '';
+  const mem = (await res.json()) as { revision: number };
+  return { headers: { 'Content-Type': 'application/json', Cookie: cookie }, mem };
+}
+
 describe('Phase B2 Remaining Scenarios (T05-T30)', () => {
   it('T05: delayed Discovery response cannot overwrite a newer edit (returns 409)', async () => {
-    const sid = `b2-t05-${Date.now()}`;
-    const h = { 'Content-Type': 'application/json', 'x-session-id': sid };
-    const m0 = (await (await fetch(`${baseUrl}/api/memory`, { headers: h })).json()) as { revision: number };
+    const { headers: h, mem: m0 } = await newCookieJar();
 
     let releaseAi!: (val: unknown) => void;
     mockGenerateContent.mockImplementationOnce(
@@ -63,9 +68,7 @@ describe('Phase B2 Remaining Scenarios (T05-T30)', () => {
   });
 
   it('T12: generic PUT cannot bypass daily workload invariants', async () => {
-    const sid = `b2-t12-${Date.now()}`;
-    const h = { 'Content-Type': 'application/json', 'x-session-id': sid };
-    const m0 = (await (await fetch(`${baseUrl}/api/memory`, { headers: h })).json()) as { revision: number };
+    const { headers: h, mem: m0 } = await newCookieJar();
 
     const badPut = await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',

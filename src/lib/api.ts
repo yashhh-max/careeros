@@ -2,15 +2,6 @@ import { StudentMemory } from '../shared/types';
 
 const BACKUP_KEY = 'careeros_memory_backup';
 
-function getSessionId(): string {
-  let sid = localStorage.getItem('careeros_session_id');
-  if (!sid) {
-    sid = `guest-${crypto.randomUUID().slice(0, 12)}`;
-    localStorage.setItem('careeros_session_id', sid);
-  }
-  return sid;
-}
-
 function saveLocalBackup(memory: StudentMemory) {
   try {
     localStorage.setItem(BACKUP_KEY, JSON.stringify(memory));
@@ -29,12 +20,11 @@ function loadLocalBackup(): StudentMemory | null {
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const sid = getSessionId();
   const res = await fetch(path, {
     ...options,
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
-      'x-session-id': sid,
       ...(options.headers || {}),
     },
   });
