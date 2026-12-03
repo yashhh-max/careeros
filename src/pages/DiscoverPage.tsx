@@ -192,7 +192,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-300">{rec.suitability}</p>
                   <div>
-                    <div className="text-xs font-semibold uppercase text-slate-500">Essential Skills</div>
+                    <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">Essential Skills</div>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {rec.essentialSkills.map((s) => (
                         <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
@@ -202,7 +202,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs font-semibold uppercase text-slate-500">First Steps</div>
+                    <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">First Steps</div>
                     <ul className="mt-1 list-disc pl-4 text-xs text-slate-600 dark:text-slate-400">
                       {rec.firstSteps.slice(0, 3).map((step, i) => (
                         <li key={i}>{step}</li>

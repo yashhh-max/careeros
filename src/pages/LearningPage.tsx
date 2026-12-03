@@ -102,7 +102,7 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Skill-Gap Analysis</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {missingSkills.length === 0 ? (
-            <span className="text-sm text-slate-500">Select a career in Discover to compute skill gaps.</span>
+            <span className="text-sm text-slate-600 dark:text-slate-400">Select a career in Discover to compute skill gaps.</span>
           ) : (
             missingSkills.map((s) => (
               <button
@@ -140,10 +140,10 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
                   {t.completed ? <CheckCircle2 className="h-5 w-5 text-teal-600" /> : <Circle className="h-5 w-5 text-slate-400" />}
                 </button>
                 <div>
-                  <div className={`font-medium ${t.completed ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}`}>
+                  <div className={`font-medium ${t.completed ? 'line-through text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
                     {t.title}
                   </div>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
+                  <div className="mt-1 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
                     <span className="font-mono">{t.estimatedMinutes} min</span>
                     <span>Skill: {t.skill}</span>
                     {t.resourceUrl && (
@@ -151,7 +151,7 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
                         href={t.resourceUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
+                        className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
                       >
                         {t.resourceTitle || 'Resource'} <ExternalLink className="h-3 w-3" />
                       </a>

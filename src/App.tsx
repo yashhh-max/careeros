@@ -18,6 +18,43 @@ const JobsPage = lazy(() => import('./pages/JobsPage').then((m) => ({ default: m
 const CopilotPage = lazy(() => import('./pages/CopilotPage').then((m) => ({ default: m.CopilotPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
+export interface AppHeaderProps {
+  selectedCareer: string;
+  dailyMinutes: number;
+  readinessTotal: number;
+  onOpenMobile: () => void;
+}
+
+export function AppHeader({
+  selectedCareer,
+  dailyMinutes,
+  readinessTotal,
+  onOpenMobile,
+}: AppHeaderProps) {
+  return (
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-8">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={onOpenMobile}
+          className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+          aria-label="Open navigation"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
+          {selectedCareer || 'Exploring Careers'}
+        </div>
+      </div>
+      <div className="flex items-center gap-4 text-xs">
+        <span className="hidden font-mono text-slate-600 dark:text-slate-300 sm:inline">{dailyMinutes} min/day</span>
+        <span className="rounded-full bg-teal-50 px-3 py-1 font-mono font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
+          Readiness {readinessTotal}%
+        </span>
+      </div>
+    </header>
+  );
+}
+
 export function App() {
   const [memory, setMemory] = useState<StudentMemory | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
@@ -100,26 +137,12 @@ export function App() {
       />
 
       <div className="flex flex-1 flex-col min-w-0">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              {memory.profile.selectedCareer || 'Exploring Careers'}
-            </div>
-          </div>
-          <div className="flex items-center gap-4 text-xs">
-            <span className="hidden font-mono text-slate-500 sm:inline">{memory.profile.dailyMinutes} min/day</span>
-            <span className="rounded-full bg-teal-50 px-3 py-1 font-mono font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-              Readiness {readiness.total}%
-            </span>
-          </div>
-        </header>
+        <AppHeader
+          selectedCareer={memory.profile.selectedCareer}
+          dailyMinutes={memory.profile.dailyMinutes}
+          readinessTotal={readiness.total}
+          onOpenMobile={() => setMobileOpen(true)}
+        />
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 focus:outline-none lg:p-8">
           <Suspense

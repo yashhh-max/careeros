@@ -145,7 +145,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {app.role} · <span className="text-slate-500">{app.company}</span>
+                  {app.role} · <span className="text-slate-500 dark:text-slate-400">{app.company}</span>
                 </h3>
               </div>
               <select

@@ -157,8 +157,14 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                     Link Repo
                   </button>
                   {p.githubUrl && (
-                    <a href={p.githubUrl} target="_blank" rel="noreferrer" className="text-indigo-600">
-                      <ExternalLink className="h-4 w-4" />
+                    <a
+                      href={p.githubUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open GitHub repository for ${p.title}`}
+                      className="text-indigo-600"
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     </a>
                   )}
                 </div>

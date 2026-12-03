@@ -81,7 +81,7 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
             <Target className="h-4 w-4 text-teal-600" />
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">{readiness.total}%</div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Roadmap {readiness.roadmapScore}/25 · Skills {readiness.learningScore}/25 · Projects {readiness.projectScore}/25
           </p>
         </div>
@@ -94,7 +94,7 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
           <div className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">
             {completedMilestones}/{memory.roadmap.length}
           </div>
-          <p className="mt-1 text-xs text-slate-500">Completed milestones</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Completed milestones</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -103,7 +103,7 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
             <Compass className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">{activeProjects.length}</div>
-          <p className="mt-1 text-xs text-slate-500">{memory.projects.length} total in workspace</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{memory.projects.length} total in workspace</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -114,7 +114,7 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
           <div className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">
             {bookmarkedOpps.length} / {memory.applications.length}
           </div>
-          <p className="mt-1 text-xs text-slate-500">Bookmarked / Tracked apps</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Bookmarked / Tracked apps</p>
         </div>
       </div>
 
@@ -123,12 +123,12 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">Weekly Action Plan</h2>
-            <button onClick={() => onNavigate('copilot')} className="text-xs font-medium text-indigo-600 hover:underline">
+            <button onClick={() => onNavigate('copilot')} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
               Adapt Plan
             </button>
           </div>
           {memory.weeklyPlan.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">Select a career in Discover to generate your weekly plan.</p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">Select a career in Discover to generate your weekly plan.</p>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {memory.weeklyPlan.slice(0, 5).map((item) => (
@@ -137,7 +137,7 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
                     <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">{item.day}</span>{' '}
                     <span className="text-slate-800 dark:text-slate-200">{item.focus}</span>
                   </div>
-                  <span className="font-mono text-xs text-slate-500">{item.minutes}m</span>
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{item.minutes}m</span>
                 </li>
               ))}
             </ul>
@@ -147,12 +147,12 @@ export const OverviewPage: React.FC<Props> = ({ memory, onNavigate }) => {
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">Pending Learning Tasks</h2>
-            <button onClick={() => onNavigate('learning')} className="text-xs font-medium text-indigo-600 hover:underline">
+            <button onClick={() => onNavigate('learning')} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
               View All
             </button>
           </div>
           {pendingTasks.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">No pending learning tasks yet.</p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No pending learning tasks yet.</p>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {pendingTasks.slice(0, 5).map((task) => (

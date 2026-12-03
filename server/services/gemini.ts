@@ -439,6 +439,42 @@ export function sanitizeModelJSON(raw: string): string {
   return out;
 }
 
+/**
+ * Executes a single structured-JSON provider attempt with timeout/abort
+ * handling, empty-response validation, JSON sanitation, and parsing.
+ */
+async function executeJsonAttempt(
+  ai: GoogleGenAI,
+  systemInstruction: string,
+  contents: string,
+  timeoutMs: number,
+  defaultTimeoutMs: number,
+  signal?: AbortSignal
+): Promise<unknown> {
+  const response = await runWithAbortAndTimeout(
+    (abortSignal) =>
+      ai.models.generateContent({
+        model: MODEL_ID,
+        contents,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+          abortSignal,
+        },
+      }),
+    timeoutMs,
+    defaultTimeoutMs,
+    signal
+  );
+
+  const text = response?.text;
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new InvalidModelResponseError();
+  }
+  return JSON.parse(sanitizeModelJSON(text)) as unknown;
+}
+
 export async function generateStructuredJSON<T>(
   systemInstruction: string,
   userPrompt: string,
@@ -465,28 +501,14 @@ export async function generateStructuredJSON<T>(
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       ctx.attemptCount = attempt;
       try {
-        const response = await runWithAbortAndTimeout(
-          (abortSignal) =>
-            ai.models.generateContent({
-              model: MODEL_ID,
-              contents: userPrompt,
-              config: {
-                systemInstruction,
-                responseMimeType: 'application/json',
-                temperature: 0.4,
-                abortSignal,
-              },
-            }),
+        return (await executeJsonAttempt(
+          ai,
+          systemInstruction,
+          userPrompt,
           timeoutMs,
           25000,
           signal
-        );
-
-        const text = response?.text;
-        if (typeof text !== 'string' || !text.trim()) {
-          throw new InvalidModelResponseError();
-        }
-        return JSON.parse(sanitizeModelJSON(text)) as T;
+        )) as T;
       } catch (err) {
         lastError = err;
         ctx.providerStatus = getErrorStatus(err) ?? null;
@@ -609,28 +631,14 @@ export async function generateValidatedJSON<T>(
         : userPrompt;
 
       try {
-        const response = await runWithAbortAndTimeout(
-          (abortSignal) =>
-            ai.models.generateContent({
-              model: MODEL_ID,
-              contents: attemptPrompt,
-              config: {
-                systemInstruction,
-                responseMimeType: 'application/json',
-                temperature: 0.4,
-                abortSignal,
-              },
-            }),
+        const raw = await executeJsonAttempt(
+          ai,
+          systemInstruction,
+          attemptPrompt,
           remainingMs,
           effectiveTimeoutMs,
           signal
         );
-
-        const text = response?.text;
-        if (typeof text !== 'string' || !text.trim()) {
-          throw new InvalidModelResponseError();
-        }
-        const raw = JSON.parse(sanitizeModelJSON(text)) as unknown;
         const parsed = schema.safeParse(raw);
         if (parsed.success) {
           if (priorSchemaFailure) {

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Loader2, Send } from 'lucide-react';
 import { StudentMemory, WeeklyPlanItem } from '../shared/types';
-import { acceptAcknowledgedMemory, apiFetch, getErrorMessage } from '../lib/api';
+import { acceptAcknowledgedMemory, apiFetch, getErrorMessage, isApiError } from '../lib/api';
 
 export async function applyCopilotProposal(proposalId: string, expectedRevision: number) {
   return apiFetch<{ memory: StudentMemory; alreadyApplied?: boolean }>('/api/supervisor/apply', {
@@ -72,6 +72,53 @@ function groupScheduleByDay(items: WeeklyPlanItem[]): { day: string; totalMinute
   return ordered;
 }
 
+export function getLocalCopilotFallback(memory: StudentMemory, err: unknown): string | null {
+  if (!isApiError(err) || err.code !== 'SERVICE_UNAVAILABLE') {
+    return null;
+  }
+
+  const pendingWeekly = (memory.weeklyPlan ?? []).find(
+    (item) => !item.completed && item.focus.trim().length > 0
+  );
+  if (pendingWeekly) {
+    const day = normalizeDayLabel(pendingWeekly.day).trim() || 'Unspecified day';
+    return `Local non-AI guidance (from saved memory): Next pending weekly item — ${pendingWeekly.focus} (${day}, ${pendingWeekly.minutes} min).`;
+  }
+
+  const pendingTask = (memory.learningTasks ?? []).find(
+    (task) => !task.completed && task.title.trim().length > 0
+  );
+  if (pendingTask) {
+    return `Local non-AI guidance (from saved memory): Next incomplete learning task — ${pendingTask.title}.`;
+  }
+
+  return 'Local non-AI guidance (from saved memory): No saved pending work is available.';
+}
+
+export interface CopilotMemoryIdentity {
+  sessionId: string;
+  revision: number;
+}
+
+/**
+ * Resolves local fallback only if the captured memory's sessionId and revision
+ * still match the current render identity, preventing stale async errors from
+ * restoring pre-reset or outdated student text.
+ */
+export function getGuardedLocalCopilotFallback(
+  capturedMemory: StudentMemory,
+  currentIdentity: CopilotMemoryIdentity,
+  err: unknown
+): string | null {
+  if (
+    capturedMemory.sessionId !== currentIdentity.sessionId ||
+    capturedMemory.revision !== currentIdentity.revision
+  ) {
+    return null;
+  }
+  return getLocalCopilotFallback(capturedMemory, err);
+}
+
 export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -79,6 +126,17 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [proposal, setProposal] = useState<ProposalState | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
+  const [localFallback, setLocalFallback] = useState<string | null>(null);
+
+  // Updated synchronously during render so async error handlers see reset/revision changes immediately.
+  const currentMemoryIdentityRef = useRef<CopilotMemoryIdentity>({
+    sessionId: memory.sessionId,
+    revision: memory.revision,
+  });
+  currentMemoryIdentityRef.current = {
+    sessionId: memory.sessionId,
+    revision: memory.revision,
+  };
 
   useEffect(() => {
     if (proposal && (memory.sessionId !== proposal.sessionId || memory.revision !== proposal.baseRevision)) {
@@ -86,10 +144,16 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
     }
   }, [memory.sessionId, memory.revision, proposal]);
 
+  useEffect(() => {
+    setLocalFallback(null);
+  }, [memory.sessionId, memory.revision]);
+
   const sendMessage = async (msg: string) => {
     if (!msg.trim() || loading) return;
+    const capturedMemory = memory;
     setLoading(true);
     setError('');
+    setLocalFallback(null);
     setStatusMessage('Asking AI Career Copilot...');
     try {
       const res = await apiFetch<{
@@ -132,6 +196,14 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
     } catch (err) {
       setStatusMessage('');
       setError(getErrorMessage(err, 'Supervisor request failed'));
+      const fallback = getGuardedLocalCopilotFallback(
+        capturedMemory,
+        currentMemoryIdentityRef.current,
+        err
+      );
+      if (fallback !== null) {
+        setLocalFallback(fallback);
+      }
     } finally {
       setLoading(false);
     }
@@ -271,7 +343,12 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
       )}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="max-h-96 space-y-3 overflow-y-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Conversation history"
+          className="max-h-96 space-y-3 overflow-y-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-slate-900"
+        >
           {memory.recentInteractions.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-500">
               <Bot className="mx-auto mb-2 h-7 w-7 text-indigo-500" />
@@ -297,6 +374,17 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
           <p role="alert" aria-live="assertive" className="text-xs font-medium text-red-600 dark:text-red-400">
             {error}
           </p>
+        )}
+
+        {localFallback && (
+          <div
+            role="note"
+            aria-label="Local Non-AI Fallback Guidance"
+            className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <p className="font-semibold">Local Non-AI Guidance (Saved Memory Only)</p>
+            <p className="mt-1">{localFallback}</p>
+          </div>
         )}
 
         <form

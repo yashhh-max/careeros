@@ -74,30 +74,33 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
                 <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{h}</h2>
                 <div className="grid gap-3">
                   {items.map((m) => (
-                    <div
+                    <button
                       key={m.id}
+                      type="button"
                       onClick={() => toggleMilestone(m.id)}
-                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900"
+                      disabled={savingId !== null}
+                      aria-pressed={m.completed}
+                      className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
                     >
                       {m.completed ? (
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
+                        <CheckCircle2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
                       ) : (
-                        <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
+                        <Circle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
                       )}
-                      <div className="flex-1">
-                        <div className={`font-semibold ${m.completed ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}`}>
+                      <span className="flex-1">
+                        <span className={`block font-semibold ${m.completed ? 'line-through text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
                           {m.title}
-                        </div>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{m.description}</p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        </span>
+                        <span className="mt-1 block text-sm text-slate-600 dark:text-slate-400">{m.description}</span>
+                        <span className="mt-2 flex flex-wrap gap-1.5">
                           {m.skillsGained.map((s) => (
                             <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
                               {s}
                             </span>
                           ))}
-                        </div>
-                      </div>
-                    </div>
+                        </span>
+                      </span>
+                    </button>
                   ))}
                 </div>
               </div>

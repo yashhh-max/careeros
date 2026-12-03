@@ -1,14 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { sanitizeModelJSON, generateStructuredJSON, checkGeminiHealth } from '../server/services/gemini';
+import { z } from 'zod';
+import {
+  sanitizeModelJSON,
+  generateStructuredJSON,
+  generateValidatedJSON,
+  checkGeminiHealth,
+} from '../server/services/gemini';
 
 const mockGenerateContent = vi.fn();
 
 vi.mock('@google/genai', () => ({
-  GoogleGenAI: vi.fn(() => ({
-    models: {
-      generateContent: mockGenerateContent,
-    },
-  })),
+  GoogleGenAI: vi.fn(function () {
+    return {
+      models: {
+        generateContent: mockGenerateContent,
+      },
+    };
+  }),
 }));
 
 describe('gemini.ts service & sanitizer', () => {
@@ -132,6 +140,53 @@ describe('gemini.ts service & sanitizer', () => {
     await vi.advanceTimersByTimeAsync(80);
     await assertion;
     expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it('generateValidatedJSON shares attempt parsing/sanitation and retries once with corrective feedback on schema mismatch', async () => {
+    const schema = z.object({
+      name: z.string().min(1),
+      note: z.string().nullable(),
+    });
+
+    mockGenerateContent
+      .mockResolvedValueOnce({ text: '```json\n{"name":"","note": undefined}\n```' })
+      .mockResolvedValueOnce({ text: '```json\n{"name":"Ada","note": undefined}\n```' });
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await generateValidatedJSON('sys-inst', 'base-prompt', schema);
+
+    expect(res).toEqual({ name: 'Ada', note: null });
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+
+    const firstCall = mockGenerateContent.mock.calls[0][0] as {
+      contents: string;
+      config: {
+        systemInstruction: string;
+        responseMimeType: string;
+        temperature: number;
+        abortSignal: AbortSignal;
+      };
+    };
+    const secondCall = mockGenerateContent.mock.calls[1][0] as {
+      contents: string;
+      config: {
+        systemInstruction: string;
+        responseMimeType: string;
+        temperature: number;
+        abortSignal: AbortSignal;
+      };
+    };
+
+    expect(firstCall.contents).toBe('base-prompt');
+    expect(firstCall.config.systemInstruction).toBe('sys-inst');
+    expect(firstCall.config.responseMimeType).toBe('application/json');
+    expect(firstCall.config.temperature).toBe(0.4);
+    expect(firstCall.config.abortSignal).toBeInstanceOf(AbortSignal);
+
+    expect(secondCall.contents).toContain('base-prompt');
+    expect(secondCall.contents).toContain('[SCHEMA CORRECTION REQUIRED]');
+    expect(secondCall.config.abortSignal).toBeInstanceOf(AbortSignal);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 
   it('checkGeminiHealth returns ok: true when model responds', async () => {

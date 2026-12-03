@@ -749,6 +749,8 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
+export { app };
+
+export const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`CareerOS server listening on http://0.0.0.0:${PORT}`);
 });

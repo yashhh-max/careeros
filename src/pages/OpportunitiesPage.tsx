@@ -151,7 +151,7 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
                   {o.category} · {o.verifiedStatus}
                 </span>
                 <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-white">{o.title}</h3>
-                <p className="text-xs text-slate-500">{o.organizer} · Deadline: {o.deadline}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{o.organizer} · Deadline: {o.deadline}</p>
               </div>
               <button
                 type="button"
@@ -164,13 +164,13 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
               </button>
             </div>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{o.relevanceReason}</p>
-            <p className="mt-1 text-xs text-slate-500">Eligibility: {o.eligibility}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Eligibility: {o.eligibility}</p>
             {o.sourceUrl && (
               <a
                 href={o.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 Official Source <ExternalLink className="h-3 w-3" />
               </a>

@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type { Server } from 'node:http';
 import path from 'node:path';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSigningKey, parseCookies, verifySessionToken } from '../server/services/sessionAuth';
 import {
   clearProposalStoreForTests,
@@ -18,17 +19,20 @@ import {
 const mockGenerateContent = vi.fn();
 
 vi.mock('@google/genai', () => ({
-  GoogleGenAI: vi.fn(() => ({
-    models: {
-      generateContent: mockGenerateContent,
-    },
-  })),
+  GoogleGenAI: vi.fn(function () {
+    return {
+      models: {
+        generateContent: mockGenerateContent,
+      },
+    };
+  }),
 }));
 
 const DATA_DIR = path.resolve(process.cwd(), '.data', 'sessions');
 const createdSessionIds = new Set<string>();
 const TEST_SIGNING_KEY = crypto.randomBytes(32).toString('hex');
 let baseUrl = '';
+let serverInstance: Server | undefined;
 
 function extractCookie(res: Response): string {
   const sc = res.headers.get('set-cookie') || '';
@@ -55,14 +59,41 @@ function signCustomToken(sid: string, exp: number, key = TEST_SIGNING_KEY): stri
 }
 
 describe('Release Repairs Regression Suite', () => {
+  beforeAll(async () => {
+    process.env.PORT = '19425';
+    process.env.GOOGLE_API_KEY = 'test-key-release-repairs';
+    process.env.SESSION_SIGNING_KEY = TEST_SIGNING_KEY;
+    process.env.AI_GLOBAL_MAX_PER_MIN = '45';
+    const mod = await import('../server/index.js');
+    serverInstance = mod.server;
+    baseUrl = 'http://127.0.0.1:19425';
+
+    for (let i = 0; i < 40; i++) {
+      try {
+        const health = await fetch(`${baseUrl}/api/health`);
+        if (health.status === 200) return;
+      } catch {
+        // Server still binding
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('Isolated test server failed to become healthy within 1s');
+  });
+
   beforeEach(() => {
     process.env.GOOGLE_API_KEY = 'test-key-release-repairs';
     mockGenerateContent.mockReset();
     delete process.env.APP_ORIGIN;
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     delete process.env.APP_ORIGIN;
+    if (serverInstance) {
+      await new Promise<void>((resolve, reject) => {
+        serverInstance!.close((err) => (err ? reject(err) : resolve()));
+      });
+      serverInstance = undefined;
+    }
     for (const sid of createdSessionIds) {
       const filePath = path.join(DATA_DIR, `${sid}.json`);
       if (fs.existsSync(filePath)) {
@@ -72,13 +103,7 @@ describe('Release Repairs Regression Suite', () => {
   });
 
   it('starts isolated test server with 32-byte signing key and global AI bound', async () => {
-    process.env.PORT = '19425';
-    process.env.GOOGLE_API_KEY = 'test-key-release-repairs';
-    process.env.SESSION_SIGNING_KEY = TEST_SIGNING_KEY;
-    process.env.AI_GLOBAL_MAX_PER_MIN = '45';
-    await import('../server/index.js');
-    await new Promise((r) => setTimeout(r, 150));
-    baseUrl = 'http://127.0.0.1:19425';
+    expect(serverInstance?.listening).toBe(true);
     const health = await fetch(`${baseUrl}/api/health`);
     expect(health.status).toBe(200);
   });
@@ -386,6 +411,12 @@ describe('Release Repairs Regression Suite', () => {
     });
     expect(apply1.status).toBe(200);
     const applied1 = (await apply1.json()) as { memory: { revision: number } };
+    expect(getProposal(b1.proposalId)).toBeUndefined();
+    expect(getReplayRecord(b1.proposalId)).toMatchObject({
+      proposalId: b1.proposalId,
+      baseRevision: b1.baseRevision,
+      appliedRevision: applied1.memory.revision,
+    });
 
     // Duplicate apply returns alreadyApplied without incrementing revision
     const dupApply = await fetch(`${baseUrl}/api/supervisor/apply`, {
@@ -419,13 +450,18 @@ describe('Release Repairs Regression Suite', () => {
     const b2 = (await sup2.json()) as { proposalId: string; baseRevision: number };
     expect(b2.proposalId).toBeTruthy();
     expect(b2.proposalId).not.toBe(b1.proposalId);
+    expect(getProposal(b2.proposalId)).toBeDefined();
+    expect(getProposal(b1.proposalId)).toBeUndefined();
+    expect(getReplayRecord(b1.proposalId)).toBeUndefined();
 
     const oldAfterSupersede = await fetch(`${baseUrl}/api/supervisor/apply`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ proposalId: b1.proposalId, expectedRevision: b1.baseRevision }),
     });
+    const oldAfterSupersedeBody = (await oldAfterSupersede.json()) as { error?: string };
     expect(oldAfterSupersede.status).toBe(404);
+    expect(oldAfterSupersedeBody).toEqual({ error: 'Proposal not found for this session.' });
 
     // Unit-level proposalStore bounding & pruning checks
     clearProposalStoreForTests();
