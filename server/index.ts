@@ -279,6 +279,11 @@ const aiRateLimitMiddleware: express.RequestHandler = (req, res, next) => {
   aiQuotaLimiter.middleware(req as VerifiedRequest, res, next);
 };
 
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex');
+  next();
+});
+
 // Cheap liveness health check (zero Gemini calls, zero disk/rate-limit overhead)
 app.get('/api/health', (_req, res) => {
   res.json({
