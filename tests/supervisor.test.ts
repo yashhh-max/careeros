@@ -89,9 +89,15 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
         },
       ],
       targetSkills: ['Python', 'RAG'],
-      learningTasks: [],
-      projects: [],
-      weeklyPlan: [],
+      learningTasks: [
+        { id: 't1', title: 'Learn RAG', skill: 'RAG', estimatedMinutes: 30, resourceTitle: 'Docs', resourceUrl: 'https://python.org', completed: false },
+      ],
+      projects: [
+        { id: 'p1', title: 'RAG Bot', difficulty: 'Intermediate', techStack: ['Python'], objectives: ['Build RAG'], milestones: [], estimatedHours: 10, status: 'Suggested' },
+      ],
+      weeklyPlan: [
+        { id: 'w1', day: 'Mon', focus: 'RAG', minutes: 30, module: 'Learning', completed: false },
+      ],
     });
 
     const plan = await generateRoadmapAndPlan(mem);

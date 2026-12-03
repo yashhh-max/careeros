@@ -8,6 +8,10 @@ import {
   WeeklyPlanItem,
 } from '../../src/shared/types.js';
 import { generateStructuredJSON } from './gemini.js';
+import {
+  DiscoverResponseSchema,
+  SelectCareerResponseSchema,
+} from './aiContracts.js';
 
 const SupervisorResponseSchema = z.object({
   reply: z.string().min(1),
@@ -51,8 +55,12 @@ Aspirations: ${memory.profile.aspirations || 'Open to guidance'}
 Daily Learning Time: ${memory.profile.dailyMinutes} minutes
 Learning Style: ${memory.profile.learningStyle}`;
 
-  const res = await generateStructuredJSON<{ recommendations: CareerRecommendation[] }>(sys, prompt);
-  return res.recommendations || [];
+  const raw = await generateStructuredJSON<unknown>(sys, prompt);
+  const parsed = DiscoverResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('AI returned an invalid career recommendations structure.');
+  }
+  return parsed.data.recommendations;
 }
 
 export async function generateRoadmapAndPlan(memory: StudentMemory): Promise<{
@@ -79,20 +87,19 @@ Stage: ${memory.profile.stage}
 Current Skills: ${memory.profile.currentSkills.join(', ') || 'Beginner'}
 Already Completed Milestones (preserve these): ${completedMilestones.map((m) => m.title).join(', ') || 'None'}`;
 
-  const res = await generateStructuredJSON<{
-    roadmap: RoadmapMilestone[];
-    targetSkills: string[];
-    learningTasks: LearningTask[];
-    projects: ProjectItem[];
-    weeklyPlan: WeeklyPlanItem[];
-  }>(sys, prompt);
+  const raw = await generateStructuredJSON<unknown>(sys, prompt);
+  const parsed = SelectCareerResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('AI returned an invalid roadmap structure.');
+  }
+  const res = parsed.data;
 
   return {
-    roadmap: [...completedMilestones, ...(res.roadmap || [])],
-    targetSkills: res.targetSkills || [],
-    learningTasks: res.learningTasks || [],
-    projects: res.projects || [],
-    weeklyPlan: res.weeklyPlan || [],
+    roadmap: [...completedMilestones, ...res.roadmap],
+    targetSkills: res.targetSkills,
+    learningTasks: res.learningTasks,
+    projects: res.projects,
+    weeklyPlan: res.weeklyPlan,
   };
 }
 

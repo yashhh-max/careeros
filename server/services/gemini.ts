@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { z } from 'zod';
 
 const MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
@@ -92,6 +93,20 @@ export async function generateStructuredJSON<T>(
 
   const msg = lastError instanceof Error ? lastError.message : 'Unknown Gemini API error';
   throw new Error(`AI generation failed: ${msg}`);
+}
+
+export async function generateValidatedJSON<T>(
+  systemInstruction: string,
+  userPrompt: string,
+  schema: z.ZodType<T>,
+  timeoutMs = 25000
+): Promise<T> {
+  const raw = await generateStructuredJSON<unknown>(systemInstruction, userPrompt, timeoutMs);
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('AI returned an invalid response structure. Please try again.');
+  }
+  return parsed.data;
 }
 
 export async function checkGeminiHealth(): Promise<{ ok: boolean; model: string; error?: string }> {
