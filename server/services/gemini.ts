@@ -38,7 +38,12 @@ export async function generateStructuredJSON<T>(
       if (!text) {
         throw new Error('Empty response received from Gemini.');
       }
-      return JSON.parse(text) as T;
+      const cleaned = text
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .replace(/:\s*undefined\b/g, ': null');
+      return JSON.parse(cleaned) as T;
     } catch (err) {
       lastError = err;
       if (attempt === 2) break;

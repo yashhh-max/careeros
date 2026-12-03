@@ -89,16 +89,17 @@ If the student mentions a change in available time (e.g. starting an internship,
 2. Preserve all completed milestones, tasks, and projects.
 3. Generate an adjusted weeklyPlan fitting the new time budget.
 4. Explain the adaptation clearly.
-Return JSON:
+Return ONLY valid RFC 8259 JSON (never use undefined; use null or omit optional fields).
+For ordinary greetings (like "hey" or "hi") or general questions, set "proposedChanges" to null.
 {
   "reply": string,
   "routedRole": string,
   "nextBestAction": string,
   "proposedChanges": {
-    "dailyMinutes": number | undefined,
-    "weeklyPlan": [ { "id": string, "day": string, "focus": string, "minutes": number, "module": "Learning"|"Projects"|"Roadmap"|"Applications", "completed": false } ] | undefined,
-    "roadmapAdjustmentNote": string | undefined
-  }
+    "dailyMinutes": number | null,
+    "weeklyPlan": [ { "id": string, "day": string, "focus": string, "minutes": number, "module": "Learning"|"Projects"|"Roadmap"|"Applications", "completed": false } ] | null,
+    "roadmapAdjustmentNote": string | null
+  } | null
 }`;
 
   const contextSummary = {
