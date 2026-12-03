@@ -152,6 +152,15 @@ app.put('/api/memory', (req, res) => {
     ...(profile ? { profile: { ...current.profile, ...profile } } : {}),
     sessionId: current.sessionId,
   };
+  if (rest.weeklyPlan !== undefined || profile?.dailyMinutes !== undefined) {
+    const completedIds = new Set(updated.weeklyPlan.filter((w) => w.completed).map((w) => w.id));
+    const pendingItems = updated.weeklyPlan.filter((w) => !w.completed);
+    const check = validateAdaptiveSchedule(pendingItems, updated.profile.dailyMinutes, completedIds);
+    if (!check.valid) {
+      res.status(400).json({ error: check.reason || 'Schedule violates daily time budget.' });
+      return;
+    }
+  }
   res.json(saveMemory(updated));
 });
 
@@ -172,11 +181,18 @@ app.post('/api/discover', async (req, res) => {
       res.status(400).json({ error: 'Invalid profile input', details: parsed.error.flatten() });
       return;
     }
+    const baseRev = memory.revision;
     memory.profile = { ...memory.profile, ...parsed.data };
     const recommendations = await generateCareerRecommendations(memory);
-    memory.recommendations = recommendations;
-    saveMemory(memory);
-    res.json({ memory });
+    const latest = getMemory(sid);
+    if (latest.revision !== baseRev) {
+      res.status(409).json({ error: 'REVISION_CONFLICT', message: 'Memory changed while AI was generating.' });
+      return;
+    }
+    latest.profile = memory.profile;
+    latest.recommendations = recommendations;
+    const saved = saveMemory(latest);
+    res.json({ memory: saved });
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : 'Discovery failed' });
   }
