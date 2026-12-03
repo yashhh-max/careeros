@@ -19,6 +19,8 @@ import {
   ResumeReviewResponseSchema,
 } from './services/aiContracts.js';
 import { generateCareerRecommendations, generateRoadmapAndPlan, runSupervisor } from './services/supervisor.js';
+import { validateAdaptiveSchedule } from './services/adaptivePlan.js';
+import { createProposal, getProposal, markProposalApplied } from './services/proposalStore.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
@@ -112,6 +114,7 @@ app.get('/api/memory', (req, res) => {
 
 const MemoryPatchSchema = z
   .object({
+    expectedRevision: z.number().int().min(0).optional(),
     profile: StudentProfilePatchSchema.optional(),
     recommendations: z.array(z.any()).max(50).optional(),
     roadmap: z.array(z.any()).max(100).optional(),
@@ -134,7 +137,15 @@ app.put('/api/memory', (req, res) => {
     return;
   }
   const current = getMemory(sid);
-  const { profile, ...rest } = parsed.data;
+  const { expectedRevision, profile, ...rest } = parsed.data;
+  if (expectedRevision !== undefined && expectedRevision !== current.revision) {
+    res.status(409).json({
+      error: 'REVISION_CONFLICT',
+      message: 'Student memory was updated elsewhere. Refresh and retry.',
+      currentRevision: current.revision,
+    });
+    return;
+  }
   const updated = {
     ...current,
     ...rest,
@@ -309,11 +320,79 @@ app.post('/api/supervisor', async (req, res) => {
       { role: 'user', text: message, timestamp: new Date().toISOString() },
       { role: 'supervisor', text: result.reply, timestamp: new Date().toISOString() },
     ];
-    saveMemory(memory);
-    res.json({ ...result, memory });
+    const saved = saveMemory(memory);
+    let proposalId: string | undefined;
+    if (result.proposedChanges && (result.proposedChanges.dailyMinutes !== undefined || result.proposedChanges.weeklyPlan !== undefined)) {
+      const targetMinutes = result.proposedChanges.dailyMinutes ?? saved.profile.dailyMinutes;
+      const targetPlan = result.proposedChanges.weeklyPlan ?? saved.weeklyPlan;
+      const completedIds = new Set(saved.weeklyPlan.filter((w) => w.completed).map((w) => w.id));
+      const check = validateAdaptiveSchedule(targetPlan, targetMinutes, completedIds);
+      if (check.valid) {
+        const prop = createProposal(saved.sessionId, saved.revision, result.proposedChanges);
+        proposalId = prop.proposalId;
+      }
+    }
+    res.json({ ...result, proposalId, baseRevision: saved.revision, memory: saved });
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : 'Supervisor failed' });
   }
+});
+
+// Apply server-owned supervisor proposal transactionally
+app.post('/api/supervisor/apply', (req, res) => {
+  const sid = req.header('x-session-id');
+  const parsed = z
+    .object({
+      proposalId: z.string().min(1),
+      expectedRevision: z.number().int().min(0),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid apply payload' });
+    return;
+  }
+
+  const current = getMemory(sid);
+  const prop = getProposal(parsed.data.proposalId);
+  if (!prop || prop.sessionId !== current.sessionId) {
+    res.status(404).json({ error: 'Proposal not found for this session.' });
+    return;
+  }
+  if (prop.applied) {
+    res.json({ memory: current, alreadyApplied: true });
+    return;
+  }
+  if (Date.now() > prop.expiresAt) {
+    res.status(410).json({ error: 'Proposal expired. Ask AI Copilot to generate a fresh plan.' });
+    return;
+  }
+  if (parsed.data.expectedRevision !== current.revision) {
+    res.status(409).json({
+      error: 'REVISION_CONFLICT',
+      message: 'Student memory changed since proposal was generated.',
+      currentRevision: current.revision,
+    });
+    return;
+  }
+
+  const nextMinutes = prop.dailyMinutes ?? current.profile.dailyMinutes;
+  const completedItems = current.weeklyPlan.filter((w) => w.completed);
+  const completedIds = new Set(completedItems.map((w) => w.id));
+  const nextPlan = prop.weeklyPlan ? [...completedItems, ...prop.weeklyPlan] : current.weeklyPlan;
+
+  const check = validateAdaptiveSchedule(nextPlan, nextMinutes, completedIds);
+  if (!check.valid) {
+    res.status(400).json({ error: check.reason || 'Proposed schedule violates daily time budget.' });
+    return;
+  }
+
+  const updated = saveMemory({
+    ...current,
+    profile: { ...current.profile, dailyMinutes: nextMinutes },
+    weeklyPlan: nextPlan,
+  });
+  markProposalApplied(prop.proposalId);
+  res.json({ memory: updated });
 });
 
 // Serve built Vite SPA in production

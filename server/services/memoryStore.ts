@@ -22,7 +22,11 @@ export function getMemory(rawSessionId: string | undefined): StudentMemory {
   if (fs.existsSync(filePath)) {
     try {
       const raw = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(raw) as StudentMemory;
+      const parsed = JSON.parse(raw) as StudentMemory;
+      if (typeof parsed.revision !== 'number' || parsed.revision < 0) {
+        parsed.revision = 0;
+      }
+      return parsed;
     } catch {
       // Fallback to fresh memory if corrupted
     }
@@ -35,9 +39,11 @@ export function getMemory(rawSessionId: string | undefined): StudentMemory {
 export function saveMemory(memory: StudentMemory): StudentMemory {
   ensureDir();
   const sid = safeSessionId(memory.sessionId);
+  const currentRev = typeof memory.revision === 'number' && memory.revision >= 0 ? memory.revision : 0;
   const snapshot: StudentMemory = {
     ...memory,
     sessionId: sid,
+    revision: currentRev + 1,
     updatedAt: new Date().toISOString(),
   };
   const filePath = path.join(DATA_DIR, `${sid}.json`);
@@ -61,6 +67,8 @@ export function saveMemory(memory: StudentMemory): StudentMemory {
 export function resetMemory(rawSessionId: string | undefined): StudentMemory {
   ensureDir();
   const sid = safeSessionId(rawSessionId);
+  const current = getMemory(sid);
   const fresh = createEmptyMemory(sid);
+  fresh.revision = current.revision;
   return saveMemory(fresh);
 }

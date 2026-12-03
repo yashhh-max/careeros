@@ -11,7 +11,10 @@ interface Props {
 export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [proposal, setProposal] = useState<{
+    proposalId?: string;
+    baseRevision?: number;
     routedRole: string;
     nextBestAction: string;
     dailyMinutes?: number;
@@ -29,6 +32,8 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
         reply: string;
         routedRole: string;
         nextBestAction: string;
+        proposalId?: string;
+        baseRevision?: number;
         proposedChanges?: {
           dailyMinutes?: number;
           weeklyPlan?: WeeklyPlanItem[];
@@ -43,6 +48,8 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
       setInput('');
       if (res.proposedChanges && (res.proposedChanges.weeklyPlan || res.proposedChanges.dailyMinutes)) {
         setProposal({
+          proposalId: res.proposalId,
+          baseRevision: res.baseRevision,
           routedRole: res.routedRole,
           nextBestAction: res.nextBestAction,
           ...res.proposedChanges,
@@ -56,18 +63,38 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   };
 
   const applyProposal = async () => {
-    if (!proposal) return;
-    const updated: StudentMemory = {
-      ...memory,
-      profile: {
-        ...memory.profile,
-        dailyMinutes: proposal.dailyMinutes ?? memory.profile.dailyMinutes,
-      },
-      weeklyPlan: proposal.weeklyPlan ?? memory.weeklyPlan,
-    };
-    onUpdate(updated);
-    await saveMemory({ profile: updated.profile, weeklyPlan: updated.weeklyPlan });
-    setProposal(null);
+    if (!proposal || applying) return;
+    setApplying(true);
+    setError('');
+    try {
+      if (proposal.proposalId) {
+        const res = await apiFetch<{ memory: StudentMemory }>('/api/supervisor/apply', {
+          method: 'POST',
+          body: JSON.stringify({
+            proposalId: proposal.proposalId,
+            expectedRevision: proposal.baseRevision ?? memory.revision,
+          }),
+        });
+        onUpdate(res.memory);
+        setProposal(null);
+      } else {
+        const updated: StudentMemory = {
+          ...memory,
+          profile: {
+            ...memory.profile,
+            dailyMinutes: proposal.dailyMinutes ?? memory.profile.dailyMinutes,
+          },
+          weeklyPlan: proposal.weeklyPlan ?? memory.weeklyPlan,
+        };
+        const saved = await saveMemory({ profile: updated.profile, weeklyPlan: updated.weeklyPlan });
+        onUpdate(saved);
+        setProposal(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to apply proposal');
+    } finally {
+      setApplying(false);
+    }
   };
 
   return (

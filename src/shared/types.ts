@@ -122,6 +122,7 @@ export interface WeeklyPlanItem {
 
 export interface StudentMemory {
   sessionId: string;
+  revision: number;
   profile: StudentProfile;
   recommendations: CareerRecommendation[];
   roadmap: RoadmapMilestone[];
@@ -139,6 +140,7 @@ export interface StudentMemory {
 export function createEmptyMemory(sessionId: string): StudentMemory {
   return {
     sessionId,
+    revision: 0,
     profile: StudentProfileSchema.parse({}),
     recommendations: [],
     roadmap: [],

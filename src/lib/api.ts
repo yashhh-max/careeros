@@ -59,7 +59,7 @@ export const getMemory = async (): Promise<StudentMemory> => {
   if (isServerEmpty) {
     const backup = loadLocalBackup();
     if (backup && (backup.profile.selectedCareer || backup.roadmap.length > 0 || backup.resumeDraft)) {
-      const { sessionId: _sid, updatedAt: _ua, ...patch } = backup;
+      const { sessionId: _sid, updatedAt: _ua, revision: _rev, ...patch } = backup;
       return saveMemory(patch);
     }
   }
