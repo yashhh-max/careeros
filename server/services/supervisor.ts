@@ -1,0 +1,117 @@
+import {
+  CareerRecommendation,
+  LearningTask,
+  ProjectItem,
+  RoadmapMilestone,
+  StudentMemory,
+  WeeklyPlanItem,
+} from '../../src/shared/types.js';
+import { generateStructuredJSON } from './gemini.js';
+
+export async function generateCareerRecommendations(memory: StudentMemory): Promise<CareerRecommendation[]> {
+  const sys = `You are the CareerOS Career Discovery Agent.
+Generate 3 personalised career recommendations for the student.
+Adapt terminology and priorities to their education stage (${memory.profile.stage}).
+Do NOT present recommendations as definitive aptitude diagnoses.
+Return JSON: { "recommendations": [ { "id": string, "title": string, "suitability": string, "matchingInterests": string[], "requiredQualifications": string[], "essentialSkills": string[], "challenges": string[], "firstSteps": string[], "alternativePaths": string[] } ] }`;
+
+  const prompt = `Student Profile:
+Stage: ${memory.profile.stage}
+Interests: ${memory.profile.interests.join(', ') || 'Exploring'}
+Strengths: ${memory.profile.strengths.join(', ') || 'General'}
+Current Skills: ${memory.profile.currentSkills.join(', ') || 'None listed'}
+Aspirations: ${memory.profile.aspirations || 'Open to guidance'}
+Daily Learning Time: ${memory.profile.dailyMinutes} minutes
+Learning Style: ${memory.profile.learningStyle}`;
+
+  const res = await generateStructuredJSON<{ recommendations: CareerRecommendation[] }>(sys, prompt);
+  return res.recommendations || [];
+}
+
+export async function generateRoadmapAndPlan(memory: StudentMemory): Promise<{
+  roadmap: RoadmapMilestone[];
+  targetSkills: string[];
+  learningTasks: LearningTask[];
+  projects: ProjectItem[];
+  weeklyPlan: WeeklyPlanItem[];
+}> {
+  const completedMilestones = memory.roadmap.filter((m) => m.completed);
+  const sys = `You are the CareerOS Roadmap, Learning & Project Architect.
+Create a cohesive plan for the student's selected career: "${memory.profile.selectedCareer || 'Software & AI Engineering'}".
+Respect their daily time budget (${memory.profile.dailyMinutes} min/day) and stage (${memory.profile.stage}).
+CRITICAL: Never fabricate paid course URLs; use real, well-known official docs/free resources (e.g. MDN, roadmap.sh, freeCodeCamp, Google Developers, Kaggle).
+Return JSON with keys:
+- "roadmap": array of 6 milestones (2 Short-Term, 2 Medium-Term, 2 Long-Term) with { id, title, horizon, description, prerequisites, skillsGained, completed: false }
+- "targetSkills": array of 6-8 core skill strings
+- "learningTasks": array of 5 actionable tasks with { id, title, skill, estimatedMinutes, resourceTitle, resourceUrl, completed: false }
+- "projects": array of 3 portfolio projects with { id, title, difficulty, techStack, objectives, milestones: [{id, title, done: false}], estimatedHours, status: "Suggested" }
+- "weeklyPlan": array of 5-7 daily items (Mon-Sun) fitting ${memory.profile.dailyMinutes} min/day with { id, day, focus, minutes, module: "Learning"|"Projects"|"Roadmap"|"Applications", completed: false }`;
+
+  const prompt = `Career Goal: ${memory.profile.selectedCareer}
+Stage: ${memory.profile.stage}
+Current Skills: ${memory.profile.currentSkills.join(', ') || 'Beginner'}
+Already Completed Milestones (preserve these): ${completedMilestones.map((m) => m.title).join(', ') || 'None'}`;
+
+  const res = await generateStructuredJSON<{
+    roadmap: RoadmapMilestone[];
+    targetSkills: string[];
+    learningTasks: LearningTask[];
+    projects: ProjectItem[];
+    weeklyPlan: WeeklyPlanItem[];
+  }>(sys, prompt);
+
+  return {
+    roadmap: [...completedMilestones, ...(res.roadmap || [])],
+    targetSkills: res.targetSkills || [],
+    learningTasks: res.learningTasks || [],
+    projects: res.projects || [],
+    weeklyPlan: res.weeklyPlan || [],
+  };
+}
+
+export interface SupervisorResponse {
+  reply: string;
+  routedRole: string;
+  nextBestAction: string;
+  proposedChanges?: {
+    dailyMinutes?: number;
+    weeklyPlan?: WeeklyPlanItem[];
+    roadmapAdjustmentNote?: string;
+  };
+}
+
+export async function runSupervisor(memory: StudentMemory, userMessage: string): Promise<SupervisorResponse> {
+  const sys = `You are the CareerOS Central AI Supervisor.
+You coordinate 8 specialized roles: Career Discovery, Roadmap, Learning, Project, Opportunity, Professional Identity, Internship/Job, and Weekly Planning.
+Analyze the student's message and their structured memory.
+If the student mentions a change in available time (e.g. starting an internship, exams, only 30 min/day), you MUST:
+1. Recognize the new dailyMinutes.
+2. Preserve all completed milestones, tasks, and projects.
+3. Generate an adjusted weeklyPlan fitting the new time budget.
+4. Explain the adaptation clearly.
+Return JSON:
+{
+  "reply": string,
+  "routedRole": string,
+  "nextBestAction": string,
+  "proposedChanges": {
+    "dailyMinutes": number | undefined,
+    "weeklyPlan": [ { "id": string, "day": string, "focus": string, "minutes": number, "module": "Learning"|"Projects"|"Roadmap"|"Applications", "completed": false } ] | undefined,
+    "roadmapAdjustmentNote": string | undefined
+  }
+}`;
+
+  const contextSummary = {
+    stage: memory.profile.stage,
+    selectedCareer: memory.profile.selectedCareer,
+    dailyMinutes: memory.profile.dailyMinutes,
+    currentSkills: memory.profile.currentSkills,
+    completedMilestones: memory.roadmap.filter((m) => m.completed).map((m) => m.title),
+    pendingMilestones: memory.roadmap.filter((m) => !m.completed).map((m) => m.title),
+    activeProjects: memory.projects.filter((p) => p.status === 'In Progress').map((p) => p.title),
+    applicationsCount: memory.applications.length,
+  };
+
+  const prompt = `Student Memory:\n${JSON.stringify(contextSummary, null, 2)}\n\nStudent Message:\n"${userMessage}"`;
+  return generateStructuredJSON<SupervisorResponse>(sys, prompt);
+}
