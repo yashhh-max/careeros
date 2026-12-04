@@ -21,21 +21,35 @@ export interface MockInterviewResult {
 }
 
 export async function saveResumeDraft(memory: StudentMemory, resumeText: string): Promise<StudentMemory> {
-  return saveMemory({ resumeDraft: resumeText }, memory.revision);
+  return saveMemory({ resumeDraft: resumeText }, memory.revision, memory.generation);
 }
 
-export async function requestResumeReview(resumeText: string): Promise<ResumeReviewResult> {
-  return apiFetch<ResumeReviewResult>('/api/profile/ai', {
-    method: 'POST',
-    body: JSON.stringify({ mode: 'resume-review', resumeText }),
-  });
+export async function requestResumeReview(
+  resumeText: string,
+  expectedGeneration?: string
+): Promise<ResumeReviewResult> {
+  return apiFetch<ResumeReviewResult>(
+    '/api/profile/ai',
+    {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'resume-review', resumeText }),
+    },
+    expectedGeneration
+  );
 }
 
-export async function requestMockInterview(resumeText: string): Promise<MockInterviewResult> {
-  return apiFetch<MockInterviewResult>('/api/profile/ai', {
-    method: 'POST',
-    body: JSON.stringify({ mode: 'mock-interview', resumeText }),
-  });
+export async function requestMockInterview(
+  resumeText: string,
+  expectedGeneration?: string
+): Promise<MockInterviewResult> {
+  return apiFetch<MockInterviewResult>(
+    '/api/profile/ai',
+    {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'mock-interview', resumeText }),
+    },
+    expectedGeneration
+  );
 }
 
 interface Props {
@@ -71,16 +85,17 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
 
   const runAI = async (mode: 'resume-review' | 'mock-interview') => {
     if (loading !== null) return;
+    const expectedGeneration = memory.generation;
     setLoading(mode === 'resume-review' ? 'review' : 'interview');
     setError('');
     setStatusMessage(mode === 'resume-review' ? 'Reviewing resume...' : 'Generating mock interview...');
     try {
       if (mode === 'resume-review') {
-        const res = await requestResumeReview(resumeText);
+        const res = await requestResumeReview(resumeText, expectedGeneration);
         setReview(res);
         setStatusMessage('Resume feedback ready.');
       } else {
-        const res = await requestMockInterview(resumeText);
+        const res = await requestMockInterview(resumeText, expectedGeneration);
         setQuestions(res.questions || []);
         setStatusMessage('Mock interview questions ready.');
       }

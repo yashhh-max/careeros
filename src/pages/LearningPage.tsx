@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckCircle2, Circle, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
+import { isSafeHttpUrl } from '../shared/url';
 import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
 
 export interface LearningQuizQuestion {
@@ -12,14 +13,21 @@ export interface LearningQuizQuestion {
 
 export async function toggleLearningTask(memory: StudentMemory, id: string): Promise<StudentMemory> {
   const nextTasks = memory.learningTasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
-  return saveMemory({ learningTasks: nextTasks }, memory.revision);
+  return saveMemory({ learningTasks: nextTasks }, memory.revision, memory.generation);
 }
 
-export async function fetchLearningQuiz(skill: string): Promise<LearningQuizQuestion[]> {
-  const res = await apiFetch<{ questions: LearningQuizQuestion[] }>('/api/learning/quiz', {
-    method: 'POST',
-    body: JSON.stringify({ skill }),
-  });
+export async function fetchLearningQuiz(
+  skill: string,
+  expectedGeneration?: string
+): Promise<LearningQuizQuestion[]> {
+  const res = await apiFetch<{ questions: LearningQuizQuestion[] }>(
+    '/api/learning/quiz',
+    {
+      method: 'POST',
+      body: JSON.stringify({ skill }),
+    },
+    expectedGeneration
+  );
   return res.questions || [];
 }
 
@@ -60,13 +68,14 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
 
   const generateQuiz = async (skill: string) => {
     if (loadingQuiz) return;
+    const expectedGeneration = memory.generation;
     setQuizSkill(skill);
     setLoadingQuiz(true);
     setSelectedAnswers({});
     setError('');
     setStatusMessage(`Generating practice quiz for ${skill}...`);
     try {
-      const questions = await fetchLearningQuiz(skill);
+      const questions = await fetchLearningQuiz(skill, expectedGeneration);
       setQuiz(questions);
       setStatusMessage(`Practice quiz ready for ${skill}.`);
     } catch (err) {
@@ -146,11 +155,11 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
                   <div className="mt-1 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
                     <span className="font-mono">{t.estimatedMinutes} min</span>
                     <span>Skill: {t.skill}</span>
-                    {t.resourceUrl && (
+                    {isSafeHttpUrl(t.resourceUrl) && (
                       <a
                         href={t.resourceUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
                       >
                         {t.resourceTitle || 'Resource'} <ExternalLink className="h-3 w-3" />

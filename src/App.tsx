@@ -1,9 +1,17 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Loader2, Menu } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Loader2, Menu, RefreshCw } from 'lucide-react';
 import { StudentMemory } from './shared/types';
-import { acceptAcknowledgedMemory, clearObsoleteBackup, getMemory } from './lib/api';
+import { acceptAcknowledgedMemory, clearObsoleteBackup } from './lib/api';
+import {
+  createStartupController,
+  INITIAL_STARTUP_STATE,
+  StartupAction,
+  StartupState,
+  startupReducer,
+} from './lib/sessionStartup';
 import { calculateReadiness } from './lib/readiness';
 import { NavTab, Sidebar } from './components/Sidebar';
+import { SessionRecoveryScreen } from './components/SessionRecoveryScreen';
 
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
 const DiscoverPage = lazy(() => import('./pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage })));
@@ -55,19 +63,54 @@ export function AppHeader({
   );
 }
 
-export function App() {
-  const [memory, setMemory] = useState<StudentMemory | null>(null);
+export interface AppProps {
+  initialStartupState?: StartupState;
+}
+
+export function App({ initialStartupState }: AppProps = {}) {
+  const [startup, baseDispatch] = useReducer(
+    startupReducer,
+    initialStartupState ?? INITIAL_STARTUP_STATE
+  );
+  const startupRef = useRef<StartupState>(startup);
+  startupRef.current = startup;
+
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [error, setError] = useState('');
+  const mainContentRef = useRef<HTMLElement>(null);
+  const prevPhaseRef = useRef<StartupState['phase']>(startup.phase);
 
-  const handleMemoryUpdate = useCallback((candidate: StudentMemory) => {
-    const accepted = acceptAcknowledgedMemory(candidate);
-    if (accepted) {
-      setMemory(accepted);
-    }
+  const dispatch = useCallback((action: StartupAction) => {
+    const next = startupReducer(startupRef.current, action);
+    startupRef.current = next;
+    baseDispatch(action);
   }, []);
+
+  const handleRecovered = useCallback(() => {
+    setActiveTab('overview');
+    setMobileOpen(false);
+  }, []);
+
+  const controller = useMemo(
+    () =>
+      createStartupController({
+        getState: () => startupRef.current,
+        dispatch,
+        onRecovered: handleRecovered,
+      }),
+    [dispatch, handleRecovered]
+  );
+
+  const handleMemoryUpdate = useCallback(
+    (candidate: StudentMemory) => {
+      const accepted = acceptAcknowledgedMemory(candidate);
+      if (accepted) {
+        dispatch({ type: 'MEMORY_UPDATED', memory: accepted });
+      }
+    },
+    [dispatch]
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -75,48 +118,87 @@ export function App() {
 
   useEffect(() => {
     clearObsoleteBackup();
-    let cancelled = false;
-    getMemory()
-      .then((loaded) => {
-        if (!cancelled) {
-          handleMemoryUpdate(loaded);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load CareerOS');
-        }
-      });
+    if (initialStartupState) {
+      return;
+    }
+    void controller.loadSession();
     return () => {
-      cancelled = true;
+      controller.cancelPending();
     };
-  }, [handleMemoryUpdate]);
+  }, [controller, initialStartupState]);
 
-  if (error) {
+  useEffect(() => {
+    if (prevPhaseRef.current === 'corrupted' && startup.phase === 'ready') {
+      mainContentRef.current?.focus();
+    }
+    prevPhaseRef.current = startup.phase;
+  }, [startup.phase]);
+
+  if (startup.phase === 'corrupted') {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6 text-center">
-        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 dark:border-red-900 dark:bg-slate-900">
-          <h1 className="text-lg font-bold text-red-600">Connection Error</h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
+      <SessionRecoveryScreen
+        confirmStep={startup.confirmStep}
+        pendingAction={startup.pendingAction}
+        statusMessage={startup.statusMessage}
+        errorMessage={startup.errorMessage}
+        onRequestConfirm={() => controller.requestConfirm()}
+        onCancelConfirm={() => controller.cancelConfirm()}
+        onConfirmRecover={() => void controller.confirmRecover()}
+        onRetryRead={() => void controller.loadSession()}
+      />
+    );
+  }
+
+  if (startup.phase === 'unavailable') {
+    const isRetrying = startup.pendingAction === 'load';
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          aria-labelledby="unavailable-heading"
+          className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-sm focus:outline-none dark:border-red-900 dark:bg-slate-900"
+        >
+          <h1 id="unavailable-heading" className="text-lg font-bold text-red-600 dark:text-red-400">
+            Session Storage Unavailable
+          </h1>
+          <p role="alert" aria-live="assertive" className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+            {startup.errorMessage}
+          </p>
+          <div role="status" aria-live="polite" className="mt-3 min-h-4 text-xs text-slate-600 dark:text-slate-400">
+            {startup.statusMessage}
+          </div>
           <button
-            onClick={() => window.location.reload()}
-            className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+            type="button"
+            onClick={() => void controller.loadSession()}
+            disabled={isRetrying}
+            aria-busy={isRetrying}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-slate-900"
           >
-            Retry
+            {isRetrying ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            )}
+            {isRetrying ? 'Retrying...' : 'Retry'}
           </button>
+        </main>
+      </div>
+    );
+  }
+
+  if (startup.phase === 'loading' || !startup.memory) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+          <Loader2 className="h-6 w-6 animate-spin text-indigo-600" aria-hidden="true" />
+          <span>Loading CareerOS session...</span>
         </div>
       </div>
     );
   }
 
-  if (!memory) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-indigo-600" />
-      </div>
-    );
-  }
-
+  const memory = startup.memory;
   const readiness = calculateReadiness(memory);
 
   return (
@@ -144,7 +226,18 @@ export function App() {
           onOpenMobile={() => setMobileOpen(true)}
         />
 
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 focus:outline-none lg:p-8">
+        {startup.statusMessage && (
+          <div role="status" aria-live="polite" className="sr-only">
+            {startup.statusMessage}
+          </div>
+        )}
+
+        <main
+          ref={mainContentRef}
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 p-4 focus:outline-none lg:p-8"
+        >
           <Suspense
             fallback={
               <div className="flex min-h-[40vh] items-center justify-center">
@@ -152,18 +245,20 @@ export function App() {
               </div>
             }
           >
-            {activeTab === 'overview' && <OverviewPage memory={memory} onNavigate={setActiveTab} />}
-            {activeTab === 'discover' && (
-              <DiscoverPage memory={memory} onUpdate={handleMemoryUpdate} onGoRoadmap={() => setActiveTab('roadmap')} />
-            )}
-            {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={handleMemoryUpdate} />}
-            {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            <div key={startup.stateGeneration}>
+              {activeTab === 'overview' && <OverviewPage memory={memory} onNavigate={setActiveTab} />}
+              {activeTab === 'discover' && (
+                <DiscoverPage memory={memory} onUpdate={handleMemoryUpdate} onGoRoadmap={() => setActiveTab('roadmap')} />
+              )}
+              {activeTab === 'roadmap' && <RoadmapPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'learning' && <LearningPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'projects' && <ProjectsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'opportunities' && <OpportunitiesPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'profile' && <ProfilePage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'jobs' && <JobsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'copilot' && <CopilotPage memory={memory} onUpdate={handleMemoryUpdate} />}
+              {activeTab === 'settings' && <SettingsPage memory={memory} onUpdate={handleMemoryUpdate} />}
+            </div>
           </Suspense>
         </main>
       </div>

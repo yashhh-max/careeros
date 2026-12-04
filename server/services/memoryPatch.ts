@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { StudentMemory, StudentProfilePatchSchema } from '../../src/shared/types.js';
+import {
+  LEGACY_SESSION_GENERATION,
+  SafeHttpUrlSchema,
+  StudentMemory,
+  StudentProfilePatchSchema,
+} from '../../src/shared/types.js';
 import { CareerRecommendationItemSchema } from './aiContracts.js';
 import { SavedWeeklyPlanItemSchema, validateWeeklyPlanState } from './adaptivePlan.js';
+
+export { SafeHttpUrlSchema };
 
 export const RoadmapMilestoneSchema = z.object({
   id: z.string().trim().min(1).max(128),
@@ -19,7 +26,7 @@ export const LearningTaskSchema = z.object({
   skill: z.string().trim().min(1).max(120),
   estimatedMinutes: z.number().int().min(1).max(600),
   resourceTitle: z.string().max(300),
-  resourceUrl: z.string().max(1000),
+  resourceUrl: SafeHttpUrlSchema,
   completed: z.boolean(),
 });
 
@@ -40,7 +47,7 @@ export const ProjectItemSchema = z.object({
     .max(20),
   estimatedHours: z.number().min(0).max(1000),
   status: z.enum(['Suggested', 'In Progress', 'Completed']),
-  githubUrl: z.string().max(1000).optional(),
+  githubUrl: SafeHttpUrlSchema.optional(),
 });
 
 export const OpportunityItemSchema = z.object({
@@ -51,7 +58,7 @@ export const OpportunityItemSchema = z.object({
   deadline: z.string().max(200),
   eligibility: z.string().max(500),
   relevanceReason: z.string().max(1000),
-  sourceUrl: z.string().max(1000),
+  sourceUrl: SafeHttpUrlSchema,
   verifiedStatus: z.enum(['Curated Verified Source', 'User-Submitted Analysis']),
   bookmarked: z.boolean(),
 });
@@ -60,7 +67,7 @@ export const JobApplicationSchema = z.object({
   id: z.string().trim().min(1).max(128),
   role: z.string().trim().min(1).max(300),
   company: z.string().max(300),
-  url: z.string().max(1000).optional(),
+  url: SafeHttpUrlSchema.optional(),
   matchingSkills: z.array(z.string().max(120)).max(50),
   missingSkills: z.array(z.string().max(120)).max(50),
   prepSteps: z.array(z.string().max(500)).max(30),
@@ -77,6 +84,7 @@ export const InteractionSchema = z.object({
 export const MemoryPatchSchema = z
   .object({
     expectedRevision: z.number().int().min(0),
+    expectedGeneration: z.string().optional(),
     profile: StudentProfilePatchSchema.optional(),
     recommendations: z.array(CareerRecommendationItemSchema).max(50).optional(),
     roadmap: z.array(RoadmapMilestoneSchema).max(100).optional(),
@@ -117,8 +125,10 @@ export type MemoryPatchResult =
   | { ok: false; status: 400 | 409; body: Record<string, unknown> };
 
 export function applyMemoryPatch(current: StudentMemory, patch: MemoryPatch): MemoryPatchResult {
-  const { expectedRevision, profile, ...rest } = patch;
-  if (expectedRevision !== current.revision) {
+  const { expectedRevision, expectedGeneration, profile, ...rest } = patch;
+  const normalizedExpectedGeneration = expectedGeneration ?? LEGACY_SESSION_GENERATION;
+  const normalizedCurrentGeneration = current.generation ?? LEGACY_SESSION_GENERATION;
+  if (expectedRevision !== current.revision || normalizedExpectedGeneration !== normalizedCurrentGeneration) {
     return {
       ok: false,
       status: 409,

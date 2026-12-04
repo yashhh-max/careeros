@@ -1,6 +1,10 @@
 # CareerOS — One Student. One AI Companion. Every Career Milestone.
 
 **Live App:** https://careeros-1-ebek.onrender.com
+
+Copilot separates advisory model commentary from server-owned operation status. The server stages validated proposals for review; the saved plan changes only after an explicit successful Apply, with revision and session checks. The status region uses the server outcome and saved snapshot. If the model does not return a structured time detection, its commentary is unconstrained and can be inaccurate; use the status and saved plan as the source of truth. Session recovery requires explicit confirmation and quarantined files on Render Free are ephemeral.
+
+Commentary is unconstrained when no structured detection fires; status is server-owned; the injection test covers plan content, not all state.
 **Repository:** https://github.com/yashhh-max/careeros
 
 An AI-powered **Career Operating System** (Vertical: **AI-Powered Career OS**) built for **PromptWars x InTheLoop**.

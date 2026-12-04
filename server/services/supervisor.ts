@@ -95,6 +95,7 @@ export interface SupervisorResponse {
   reply: string;
   routedRole: string;
   nextBestAction: string;
+  detected?: { studyMinutesPerDay?: number | null } | null;
   proposedChanges?: {
     dailyMinutes?: number;
     weeklyPlan?: WeeklyPlanItem[];
@@ -108,18 +109,22 @@ export async function runSupervisor(memory: StudentMemory, userMessage: string):
 You coordinate 8 specialized roles: Career Discovery, Roadmap, Learning, Project, Opportunity, Professional Identity, Internship/Job, and Weekly Planning.
 Analyze the student's message and their structured memory.
 If the student mentions a change in available time (e.g. starting an internship, exams, only 30 min/day), you MUST:
-1. Recognize the new dailyMinutes.
-2. Preserve all completed milestones, tasks, and projects.
-3. Generate an adjusted weeklyPlan fitting the new time budget.
-4. Explain the adaptation clearly.
+1. Recognize the new dailyMinutes (integer 10-600).
+2. Preserve all completed milestones, tasks, projects, and completed weekly work (completedWeeklyWork).
+   - Completed weekly items in completedWeeklyWork are preserved automatically by the server: NEVER include them in proposal.weeklyPlan, NEVER set completed: true in proposal.weeklyPlan, and NEVER reuse any id from completedWeeklyWork.
+3. Generate an adjusted proposal.weeklyPlan of ONLY new pending (completed: false) items with fresh unique ids fitting the new dailyMinutes per day (total minutes per weekday <= dailyMinutes). If existing pendingWeeklyWork exceeds the new dailyMinutes on any day, you MUST provide a replacement weeklyPlan fitting the new budget rather than leaving weeklyPlan null.
+4. Explain the proposed adaptation clearly as a proposal awaiting the student's explicit approval (Apply).
+   - CRITICAL: a proposal is ONLY staged for review and is NOT applied automatically. In "commentary", NEVER claim or imply that dailyMinutes, your profile, or weeklyPlan has already been updated, applied, changed, or saved.
 Return ONLY valid RFC 8259 JSON (never use undefined; use null or omit optional fields).
-For ordinary greetings (like "hey" or "hi") or general questions, set "proposedChanges" to null.
-Required fields: "reply" (min 1 char), "routedRole" (min 1 char), "nextBestAction" (min 1 char).
+For ordinary greetings (like "hey" or "hi") or general questions, set "proposal" to null.
+Required fields: "commentary" (advisory text, 1–4000 characters), "proposal" (object or null).
+If the student states a daily study time, include "detected": {"studyMinutesPerDay": integer}; otherwise use null. A message never applies a plan; a proposal only becomes active after explicit approval.
 {
-  "reply": string (min 1 char),
-  "routedRole": string (min 1 char),
-  "nextBestAction": string (min 1 char),
-  "proposedChanges": {
+  "commentary": string (1-4000 chars),
+  "routedRole": string (optional),
+  "nextBestAction": string (optional),
+  "detected": { "studyMinutesPerDay": integer (10-600) | null } | null,
+  "proposal": {
     "dailyMinutes": integer (10-600) | null,
     "weeklyPlan": [ { "id": string (1-128 chars), "day": string ("Mon"-"Sun" or full weekday name), "focus": string (1-500 chars), "minutes": integer (1-600), "module": "Learning"|"Projects"|"Roadmap"|"Applications", "completed": false } ] (max 7 items) | null,
     "roadmapAdjustmentNote": string | null
@@ -134,6 +139,12 @@ Required fields: "reply" (min 1 char), "routedRole" (min 1 char), "nextBestActio
       completedMilestones: memory.roadmap.filter((m) => m.completed).map((m) => m.title),
       pendingMilestones: memory.roadmap.filter((m) => !m.completed).map((m) => m.title),
       activeProjects: memory.projects.filter((p) => p.status === 'In Progress').map((p) => p.title),
+      completedWeeklyWork: memory.weeklyPlan
+        .filter((w) => w.completed)
+        .map((w) => ({ id: w.id, day: w.day, focus: w.focus, minutes: w.minutes, module: w.module })),
+      pendingWeeklyWork: memory.weeklyPlan
+        .filter((w) => !w.completed)
+        .map((w) => ({ id: w.id, day: w.day, focus: w.focus, minutes: w.minutes, module: w.module })),
       applicationsCount: memory.applications.length,
     };
 
@@ -145,6 +156,7 @@ Required fields: "reply" (min 1 char), "routedRole" (min 1 char), "nextBestActio
       reply: data.reply,
       routedRole: data.routedRole,
       nextBestAction: data.nextBestAction,
+      detected: data.detected,
       proposedChanges: data.proposedChanges
         ? {
             dailyMinutes: data.proposedChanges.dailyMinutes ?? undefined,

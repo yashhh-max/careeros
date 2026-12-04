@@ -1,21 +1,6 @@
 import { z } from 'zod';
+import { SafeHttpUrlSchema } from '../../src/shared/types.js';
 import { GeneratedWeeklyPlanItemSchema } from './adaptivePlan.js';
-
-const SafeHttpUrl = z
-  .string()
-  .trim()
-  .refine(
-    (val) => {
-      if (!val) return true;
-      try {
-        const u = new URL(val);
-        return u.protocol === 'https:' || u.protocol === 'http:';
-      } catch {
-        return false;
-      }
-    },
-    { message: 'URL must use http or https protocol' }
-  );
 
 export const CareerRecommendationItemSchema = z.object({
   id: z.string().min(1),
@@ -57,7 +42,7 @@ export const SelectCareerResponseSchema = z.object({
         skill: z.string().min(1),
         estimatedMinutes: z.number().int().min(5).max(600),
         resourceTitle: z.string().min(1),
-        resourceUrl: SafeHttpUrl,
+        resourceUrl: SafeHttpUrlSchema,
         completed: z.literal(false).default(false),
       })
     )
@@ -140,19 +125,34 @@ export const JobAnalyzeResponseSchema = z.object({
   prepSteps: z.array(z.string().min(1)).min(1).max(15),
 });
 
-export const SupervisorResponseSchema = z.object({
-  reply: z.string().min(1),
-  routedRole: z.string().min(1),
-  nextBestAction: z.string().min(1),
-  proposedChanges: z
-    .object({
-      dailyMinutes: z.number().int().min(10).max(600).nullable().optional(),
-      weeklyPlan: z.array(GeneratedWeeklyPlanItemSchema).max(7).nullable().optional(),
-      roadmapAdjustmentNote: z.string().nullable().optional(),
-    })
-    .nullable()
-    .optional(),
+const SupervisorProposalSchema = z.object({
+  dailyMinutes: z.number().int().min(10).max(600).nullable().optional(),
+  weeklyPlan: z.array(GeneratedWeeklyPlanItemSchema).max(7).nullable().optional(),
+  roadmapAdjustmentNote: z.string().nullable().optional(),
 });
+const SupervisorDetectedSchema = z.object({
+  studyMinutesPerDay: z.number().int().min(10).max(600).nullable().optional(),
+}).nullable().optional();
+
+// Keep the legacy provider shape readable while the model migrates to the
+// advisory-commentary contract; neither shape contains a server outcome.
+export const SupervisorResponseSchema = z.preprocess((input) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || !('commentary' in input)) return input;
+  const value = input as Record<string, unknown>;
+  return {
+    reply: value.commentary,
+    proposedChanges: 'proposal' in value ? value.proposal : '__missing_proposal__',
+    detected: value.detected,
+    routedRole: value.routedRole ?? 'CareerOS',
+    nextBestAction: value.nextBestAction ?? 'Review your next career step.',
+  };
+}, z.object({
+    reply: z.string().min(1).max(4000),
+    routedRole: z.string().min(1).max(100),
+    nextBestAction: z.string().min(1).max(500),
+    detected: SupervisorDetectedSchema,
+    proposedChanges: SupervisorProposalSchema.nullable().optional(),
+  }));
 
 export const ALLOWLISTED_SCHEMA_FIELDS = [
   'root',

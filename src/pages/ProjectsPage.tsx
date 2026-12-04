@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Code2, ExternalLink } from 'lucide-react';
 import { ProjectItem, StudentMemory } from '../shared/types';
+import { isSafeHttpUrl } from '../shared/url';
 import { getErrorMessage, saveMemory } from '../lib/api';
 
 export async function updateProjectStatus(
@@ -9,7 +10,7 @@ export async function updateProjectStatus(
   status: ProjectItem['status']
 ): Promise<StudentMemory> {
   const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, status } : p));
-  return saveMemory({ projects: nextProjects }, memory.revision);
+  return saveMemory({ projects: nextProjects }, memory.revision, memory.generation);
 }
 
 export async function saveProjectGithubUrl(
@@ -20,7 +21,7 @@ export async function saveProjectGithubUrl(
   const url = rawUrl.trim();
   if (!url) return null;
   const nextProjects = memory.projects.map((p) => (p.id === id ? { ...p, githubUrl: url } : p));
-  return saveMemory({ projects: nextProjects }, memory.revision);
+  return saveMemory({ projects: nextProjects }, memory.revision, memory.generation);
 }
 
 interface Props {
@@ -156,11 +157,11 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                   >
                     Link Repo
                   </button>
-                  {p.githubUrl && (
+                  {p.githubUrl && isSafeHttpUrl(p.githubUrl) && (
                     <a
                       href={p.githubUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       aria-label={`Open GitHub repository for ${p.title}`}
                       className="text-indigo-600"
                     >

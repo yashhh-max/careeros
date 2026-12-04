@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { Server } from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSigningKey, parseCookies, verifySessionToken } from '../server/services/sessionAuth';
@@ -28,7 +29,13 @@ vi.mock('@google/genai', () => ({
   }),
 }));
 
-const DATA_DIR = path.resolve(process.cwd(), '.data', 'sessions');
+const TEMP_ROOT = path.join(os.tmpdir(), `careeros-rel-${process.pid}-${Date.now()}`);
+const DATA_DIR = path.join(TEMP_ROOT, 'sessions');
+const origDataDir = process.env.CAREEROS_DATA_DIR;
+const origPort = process.env.PORT;
+const origGoogleKey = process.env.GOOGLE_API_KEY;
+const origSigningKey = process.env.SESSION_SIGNING_KEY;
+const origAiGlobalMax = process.env.AI_GLOBAL_MAX_PER_MIN;
 const createdSessionIds = new Set<string>();
 const TEST_SIGNING_KEY = crypto.randomBytes(32).toString('hex');
 let baseUrl = '';
@@ -43,10 +50,15 @@ async function newCookieJar() {
   const res = await fetch(`${baseUrl}/api/memory`);
   expect(res.status).toBe(200);
   const cookie = extractCookie(res);
-  const mem = (await res.json()) as { sessionId: string; revision: number };
+  const mem = (await res.json()) as { sessionId: string; revision: number; generation: string };
   createdSessionIds.add(mem.sessionId);
   return {
-    headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: baseUrl },
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+      Origin: baseUrl,
+      'X-Memory-Generation': mem.generation,
+    },
     cookie,
     mem,
   };
@@ -60,13 +72,22 @@ function signCustomToken(sid: string, exp: number, key = TEST_SIGNING_KEY): stri
 
 describe('Release Repairs Regression Suite', () => {
   beforeAll(async () => {
-    process.env.PORT = '19425';
+    process.env.CAREEROS_DATA_DIR = DATA_DIR;
+    process.env.PORT = '0';
     process.env.GOOGLE_API_KEY = 'test-key-release-repairs';
     process.env.SESSION_SIGNING_KEY = TEST_SIGNING_KEY;
     process.env.AI_GLOBAL_MAX_PER_MIN = '45';
     const mod = await import('../server/index.js');
     serverInstance = mod.server;
-    baseUrl = 'http://127.0.0.1:19425';
+    if (!serverInstance.listening) {
+      await new Promise<void>((resolve, reject) => {
+        serverInstance!.once('listening', () => resolve());
+        serverInstance!.once('error', (err) => reject(err));
+      });
+    }
+    const addr = serverInstance.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 19425;
+    baseUrl = `http://127.0.0.1:${port}`;
 
     for (let i = 0; i < 40; i++) {
       try {
@@ -94,12 +115,17 @@ describe('Release Repairs Regression Suite', () => {
       });
       serverInstance = undefined;
     }
-    for (const sid of createdSessionIds) {
-      const filePath = path.join(DATA_DIR, `${sid}.json`);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    }
+    if (origDataDir === undefined) delete process.env.CAREEROS_DATA_DIR;
+    else process.env.CAREEROS_DATA_DIR = origDataDir;
+    if (origPort === undefined) delete process.env.PORT;
+    else process.env.PORT = origPort;
+    if (origGoogleKey === undefined) delete process.env.GOOGLE_API_KEY;
+    else process.env.GOOGLE_API_KEY = origGoogleKey;
+    if (origSigningKey === undefined) delete process.env.SESSION_SIGNING_KEY;
+    else process.env.SESSION_SIGNING_KEY = origSigningKey;
+    if (origAiGlobalMax === undefined) delete process.env.AI_GLOBAL_MAX_PER_MIN;
+    else process.env.AI_GLOBAL_MAX_PER_MIN = origAiGlobalMax;
+    fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
   });
 
   it('starts isolated test server with 32-byte signing key and global AI bound', async () => {
@@ -117,6 +143,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({
         expectedRevision: m0.revision,
+        expectedGeneration: m0.generation,
         profile: { selectedCareer: 'AI Engineer', dailyMinutes: 90 },
         roadmap: [
           {
@@ -257,6 +284,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({
         expectedRevision: m0.revision,
+        expectedGeneration: m0.generation,
         profile: { dailyMinutes: 60 },
         roadmap: [
           { id: 'rm-1', title: 'Done M', horizon: 'Short-Term', description: '', prerequisites: [], skillsGained: [], completed: true },
@@ -274,13 +302,17 @@ describe('Release Repairs Regression Suite', () => {
       }),
     });
     expect(seedRes.status).toBe(200);
-    const seeded = (await seedRes.json()) as { revision: number };
+    const seeded = (await seedRes.json()) as { revision: number; generation: string };
 
     // PUT lowering budget below pending item fails with 400
     const badBudgetPut = await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ expectedRevision: seeded.revision, profile: { dailyMinutes: 30 } }),
+      body: JSON.stringify({
+        expectedRevision: seeded.revision,
+        expectedGeneration: seeded.generation,
+        profile: { dailyMinutes: 30 },
+      }),
     });
     expect(badBudgetPut.status).toBe(400);
 
@@ -290,6 +322,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({
         expectedRevision: seeded.revision,
+        expectedGeneration: seeded.generation,
         weeklyPlan: [{ id: 'x1', day: 'Funday', focus: 'Bad', minutes: 10, module: 'Learning', completed: false }],
       }),
     });
@@ -300,6 +333,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({
         expectedRevision: seeded.revision,
+        expectedGeneration: seeded.generation,
         weeklyPlan: [
           { id: 'dup', day: 'Mon', focus: 'A', minutes: 10, module: 'Learning', completed: false },
           { id: 'dup', day: 'Tue', focus: 'B', minutes: 10, module: 'Learning', completed: false },
@@ -356,6 +390,7 @@ describe('Release Repairs Regression Suite', () => {
     const selectBody = (await goodSelect.json()) as {
       memory: {
         revision: number;
+        generation: string;
         roadmap: { id: string; completed: boolean }[];
         learningTasks: { id: string; completed: boolean }[];
         projects: { id: string; status: string }[];
@@ -373,6 +408,7 @@ describe('Release Repairs Regression Suite', () => {
       headers,
       body: JSON.stringify({
         expectedRevision: selectBody.memory.revision,
+        expectedGeneration: selectBody.memory.generation,
         roadmap: selectBody.memory.roadmap.map((m) => (m.id === 'rm-1' ? { ...m, completed: false } : m)),
       }),
     });
@@ -721,7 +757,11 @@ describe('Release Repairs Regression Suite', () => {
     await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',
       headers: validHeaders,
-      body: JSON.stringify({ expectedRevision: seededMem.revision, resumeDraft: 'Private old draft' }),
+      body: JSON.stringify({
+        expectedRevision: seededMem.revision,
+        expectedGeneration: seededMem.generation,
+        resumeDraft: 'Private old draft',
+      }),
     });
 
     const expiredToken = signCustomToken(seededMem.sessionId, Date.now() - 10_000);

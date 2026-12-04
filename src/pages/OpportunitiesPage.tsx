@@ -1,18 +1,27 @@
 import React, { useState } from 'react';
 import { Bookmark, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
+import { isSafeHttpUrl } from '../shared/url';
 import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
 
 export async function toggleOpportunityBookmark(memory: StudentMemory, id: string): Promise<StudentMemory> {
   const nextOpps = memory.opportunities.map((o) => (o.id === id ? { ...o, bookmarked: !o.bookmarked } : o));
-  return saveMemory({ opportunities: nextOpps }, memory.revision);
+  return saveMemory({ opportunities: nextOpps }, memory.revision, memory.generation);
 }
 
-export async function analyzeOpportunitySubmission(text: string, url: string): Promise<StudentMemory> {
-  const res = await apiFetch<{ memory: StudentMemory }>('/api/opportunities/analyze', {
-    method: 'POST',
-    body: JSON.stringify({ text, url }),
-  });
+export async function analyzeOpportunitySubmission(
+  text: string,
+  url: string,
+  expectedGeneration?: string
+): Promise<StudentMemory> {
+  const res = await apiFetch<{ memory: StudentMemory }>(
+    '/api/opportunities/analyze',
+    {
+      method: 'POST',
+      body: JSON.stringify({ text, url }),
+    },
+    expectedGeneration
+  );
   return res.memory;
 }
 
@@ -54,7 +63,7 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
     setError('');
     setStatusMessage('Analyzing opportunity...');
     try {
-      const updated = await analyzeOpportunitySubmission(text, url);
+      const updated = await analyzeOpportunitySubmission(text, url, memory.generation);
       onUpdate(updated);
       setText('');
       setUrl('');
@@ -165,11 +174,11 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
             </div>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{o.relevanceReason}</p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Eligibility: {o.eligibility}</p>
-            {o.sourceUrl && (
+            {isSafeHttpUrl(o.sourceUrl) && (
               <a
                 href={o.sourceUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 Official Source <ExternalLink className="h-3 w-3" />

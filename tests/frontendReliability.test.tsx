@@ -31,6 +31,7 @@ import {
   CopilotPage,
   getGuardedLocalCopilotFallback,
   getLocalCopilotFallback,
+  ProposalPreviewCard,
 } from '../src/pages/CopilotPage';
 
 function makeMemory(overrides: Partial<StudentMemory> = {}): StudentMemory {
@@ -714,6 +715,35 @@ describe('Renderable behavior for RoadmapPage, ProjectsPage, and CopilotPage', (
     expect(html).not.toContain('Local Non-AI Guidance');
   });
 
+  it('renders ProposalPreviewCard with explicit pending user approval status and hides raw model notes', () => {
+    const html = renderToStaticMarkup(
+      <ProposalPreviewCard
+        proposal={{
+          proposalId: 'prop-ui-1',
+          baseRevision: 3,
+          sessionId: 'sess-test-1',
+          routedRole: 'Weekly Planning',
+          nextBestAction: 'Review plan',
+          dailyMinutes: 30,
+          weeklyPlan: [
+            { id: 'wp-1', day: 'Mon', focus: 'TS drill', minutes: 30, module: 'Learning', completed: false },
+          ],
+          roadmapAdjustmentNote: 'Your new 30-minute routine is in effect.',
+        }}
+        weeklyPlan={[]}
+        defaultDailyMinutes={90}
+        applying={false}
+        onApply={() => {}}
+      />
+    );
+    expect(html).toContain('Proposed Plan Adaptation (Weekly Planning)');
+    expect(html).toContain('Pending user approval');
+    expect(html).toContain('nothing has been applied yet');
+    expect(html).toContain('Apply to Shared State');
+    expect(html).toContain('30 min/day');
+    expect(html).not.toContain('Your new 30-minute routine is in effect.');
+  });
+
   it('uses accessible light and dark contrast classes on completed RoadmapPage and LearningPage titles while preserving strike-through', () => {
     const noop = () => {};
     const memory = makeMemory({
@@ -981,18 +1011,17 @@ describe('Copilot local non-AI fallback', () => {
     expect(committed).toEqual(snapshot);
     expect(getAcknowledgedMemory()).toEqual(snapshot);
 
-    const nonServiceErrors: unknown[] = [
+    const nonFallbackErrors: unknown[] = [
       new ApiError('Too many AI requests.', { status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 15 }),
       new ApiError('Student memory was updated elsewhere.', { status: 409, code: 'REVISION_CONFLICT', currentRevision: 4 }),
-      new ApiError('Unable to reach CareerOS server.', { status: 0, code: 'CONNECTION_ERROR' }),
       new ApiError('Validation failed.', { status: 400, code: 'HTTP_ERROR' }),
       new Error('Unexpected failure'),
     ];
 
-    for (const err of nonServiceErrors) {
+    for (const err of nonFallbackErrors) {
       expect(getLocalCopilotFallback(committed, err)).toBeNull();
     }
-    expect(getErrorMessage(nonServiceErrors[0], 'Supervisor request failed')).toBe('Too many AI requests.');
+    expect(getErrorMessage(nonFallbackErrors[0], 'Supervisor request failed')).toBe('Too many AI requests.');
     expect(committed).toEqual(snapshot);
     expect(getAcknowledgedMemory()).toEqual(snapshot);
   });
@@ -1050,5 +1079,276 @@ describe('Copilot local non-AI fallback', () => {
       'Service is temporarily unavailable. Please try again.'
     );
     expect(preResetMemory).toEqual(snapshot);
+  });
+
+  it('provides deterministic saved-memory fallback on CONNECTION_ERROR with pending data, no pending data, and unchanged memory', () => {
+    const connectionError = new ApiError('Unable to reach CareerOS server. Check your connection and try again.', {
+      status: 0,
+      code: 'CONNECTION_ERROR',
+    });
+
+    const withPendingWeekly = makeMemory({
+      revision: 4,
+      weeklyPlan: [
+        {
+          id: 'wp-done',
+          day: 'Mon',
+          focus: 'Completed Kickoff',
+          module: 'Roadmap',
+          minutes: 20,
+          completed: true,
+        },
+        {
+          id: 'wp-next',
+          day: 'Thursday',
+          focus: 'Implement API Retry Logic',
+          module: 'Projects',
+          minutes: 50,
+          completed: false,
+        },
+      ],
+    });
+    const weeklySnapshot = structuredClone(withPendingWeekly);
+    acceptAcknowledgedMemory(withPendingWeekly);
+
+    const weeklyGuidance = getLocalCopilotFallback(withPendingWeekly, connectionError);
+    expect(weeklyGuidance).toBe(
+      'Local non-AI guidance (from saved memory): Next pending weekly item — Implement API Retry Logic (Thu, 50 min).'
+    );
+    expect(getErrorMessage(connectionError, 'Supervisor request failed')).toBe(
+      'Unable to reach CareerOS server. Check your connection and try again.'
+    );
+    expect(withPendingWeekly).toEqual(weeklySnapshot);
+    expect(getAcknowledgedMemory()).toEqual(weeklySnapshot);
+
+    const withPendingTaskOnly = makeMemory({
+      revision: 5,
+      weeklyPlan: [
+        {
+          id: 'wp-done',
+          day: 'Mon',
+          focus: 'Completed Kickoff',
+          module: 'Roadmap',
+          minutes: 20,
+          completed: true,
+        },
+      ],
+      learningTasks: [
+        {
+          id: 'lt-done',
+          title: 'Completed Basics',
+          skill: 'TypeScript',
+          estimatedMinutes: 15,
+          resourceTitle: 'Docs',
+          resourceUrl: 'https://example.com/docs',
+          completed: true,
+        },
+        {
+          id: 'lt-next',
+          title: 'Review Distributed Caching',
+          skill: 'System Design',
+          estimatedMinutes: 35,
+          resourceTitle: 'Guide',
+          resourceUrl: 'https://example.com/guide',
+          completed: false,
+        },
+      ],
+    });
+    const taskSnapshot = structuredClone(withPendingTaskOnly);
+    acceptAcknowledgedMemory(withPendingTaskOnly);
+
+    expect(getLocalCopilotFallback(withPendingTaskOnly, connectionError)).toBe(
+      'Local non-AI guidance (from saved memory): Next incomplete learning task — Review Distributed Caching.'
+    );
+    expect(withPendingTaskOnly).toEqual(taskSnapshot);
+    expect(getAcknowledgedMemory()).toEqual(taskSnapshot);
+
+    const noPendingWork = makeMemory({
+      revision: 6,
+      weeklyPlan: [],
+      learningTasks: [
+        {
+          id: 'lt-done',
+          title: 'Completed Basics',
+          skill: 'TypeScript',
+          estimatedMinutes: 15,
+          resourceTitle: 'Docs',
+          resourceUrl: 'https://example.com/docs',
+          completed: true,
+        },
+      ],
+    });
+    const emptySnapshot = structuredClone(noPendingWork);
+    acceptAcknowledgedMemory(noPendingWork);
+
+    expect(getLocalCopilotFallback(noPendingWork, connectionError)).toBe(
+      'Local non-AI guidance (from saved memory): No saved pending work is available.'
+    );
+    expect(noPendingWork).toEqual(emptySnapshot);
+    expect(getAcknowledgedMemory()).toEqual(emptySnapshot);
+  });
+
+  it('guards CONNECTION_ERROR fallback against stale sessionId/revision and retains null for non-connection errors', () => {
+    const preResetMemory = makeMemory({
+      sessionId: 'sess-conn-pre-reset',
+      revision: 2,
+      weeklyPlan: [
+        {
+          id: 'wp-conn-stale',
+          day: 'Fri',
+          focus: 'Pre-reset connection task',
+          module: 'Projects',
+          minutes: 40,
+          completed: false,
+        },
+      ],
+    });
+    const snapshot = structuredClone(preResetMemory);
+    acceptAcknowledgedMemory(preResetMemory);
+
+    const connectionError = new ApiError('Unable to reach CareerOS server. Check your connection and try again.', {
+      status: 0,
+      code: 'CONNECTION_ERROR',
+    });
+
+    expect(
+      getGuardedLocalCopilotFallback(
+        preResetMemory,
+        { sessionId: 'sess-conn-pre-reset', revision: 2 },
+        connectionError
+      )
+    ).toBe(
+      'Local non-AI guidance (from saved memory): Next pending weekly item — Pre-reset connection task (Fri, 40 min).'
+    );
+
+    expect(
+      getGuardedLocalCopilotFallback(
+        preResetMemory,
+        { sessionId: 'sess-conn-pre-reset', revision: 3 },
+        connectionError
+      )
+    ).toBeNull();
+
+    expect(
+      getGuardedLocalCopilotFallback(
+        preResetMemory,
+        { sessionId: 'sess-conn-post-reset', revision: 2 },
+        connectionError
+      )
+    ).toBeNull();
+
+    const nonConnectionErrors: unknown[] = [
+      new ApiError('Too many AI requests.', { status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 15 }),
+      new ApiError('Student memory was updated elsewhere.', { status: 409, code: 'REVISION_CONFLICT', currentRevision: 3 }),
+      new ApiError('Validation failed.', { status: 400, code: 'HTTP_ERROR' }),
+      new Error('Unexpected failure'),
+      'raw string error',
+    ];
+
+    for (const err of nonConnectionErrors) {
+      expect(getLocalCopilotFallback(preResetMemory, err)).toBeNull();
+      expect(
+        getGuardedLocalCopilotFallback(
+          preResetMemory,
+          { sessionId: 'sess-conn-pre-reset', revision: 2 },
+          err
+        )
+      ).toBeNull();
+    }
+
+    expect(getErrorMessage(connectionError, 'Supervisor request failed')).toBe(
+      'Unable to reach CareerOS server. Check your connection and try again.'
+    );
+    expect(preResetMemory).toEqual(snapshot);
+    expect(getAcknowledgedMemory()).toEqual(snapshot);
+  });
+
+  it('suppresses unsafe non-http(s) href links in LearningPage, ProjectsPage, and OpportunitiesPage while rendering safe links', () => {
+    const noop = () => {};
+    const mem = makeMemory({
+      learningTasks: [
+        {
+          id: 'lt-unsafe',
+          title: 'Unsafe Task',
+          skill: 'Security',
+          estimatedMinutes: 15,
+          resourceTitle: 'Bad Link',
+          resourceUrl: 'javascript:alert(1)',
+          completed: false,
+        },
+        {
+          id: 'lt-safe',
+          title: 'Safe Task',
+          skill: 'TypeScript',
+          estimatedMinutes: 20,
+          resourceTitle: 'TS Docs',
+          resourceUrl: 'https://www.typescriptlang.org/',
+          completed: false,
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-unsafe',
+          title: 'Unsafe Repo Project',
+          difficulty: 'Beginner',
+          techStack: ['TS'],
+          objectives: ['Build'],
+          milestones: [],
+          estimatedHours: 4,
+          status: 'Suggested',
+          githubUrl: 'data:text/html,<script>alert(1)</script>',
+        },
+        {
+          id: 'proj-safe',
+          title: 'Safe Repo Project',
+          difficulty: 'Beginner',
+          techStack: ['TS'],
+          objectives: ['Build'],
+          milestones: [],
+          estimatedHours: 4,
+          status: 'Suggested',
+          githubUrl: 'https://github.com/example/careeros',
+        },
+      ],
+      opportunities: [
+        {
+          id: 'opp-unsafe',
+          title: 'Unsafe Opp',
+          category: 'Hackathon',
+          organizer: 'Org',
+          deadline: 'TBD',
+          eligibility: 'All',
+          relevanceReason: 'Test',
+          sourceUrl: 'javascript:alert(document.cookie)',
+          verifiedStatus: 'User-Submitted Analysis',
+          bookmarked: true,
+        },
+        {
+          id: 'opp-safe',
+          title: 'Safe Opp',
+          category: 'Hackathon',
+          organizer: 'Org',
+          deadline: 'TBD',
+          eligibility: 'All',
+          relevanceReason: 'Test',
+          sourceUrl: 'https://example.com/hackathon',
+          verifiedStatus: 'User-Submitted Analysis',
+          bookmarked: true,
+        },
+      ],
+    });
+
+    const learningHtml = renderToStaticMarkup(<LearningPage memory={mem} onUpdate={noop} />);
+    expect(learningHtml).not.toContain('javascript:');
+    expect(learningHtml).toContain('href="https://www.typescriptlang.org/"');
+    expect(learningHtml).toContain('rel="noopener noreferrer"');
+
+    const projectsHtml = renderToStaticMarkup(<ProjectsPage memory={mem} onUpdate={noop} />);
+    expect(projectsHtml).not.toContain('href="data:');
+    expect(projectsHtml).toContain('href="https://github.com/example/careeros"');
+
+    const oppsHtml = renderToStaticMarkup(<OpportunitiesPage memory={mem} onUpdate={noop} />);
+    expect(oppsHtml).not.toContain('javascript:');
+    expect(oppsHtml).toContain('href="https://example.com/hackathon"');
   });
 });

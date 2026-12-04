@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createEmptyMemory } from '../src/shared/types';
 import { calculateReadiness } from '../src/lib/readiness';
 import { sanitizeModelJSON } from '../server/services/gemini';
@@ -310,5 +313,128 @@ describe('Supervisor & Adaptive Planning Contracts', () => {
         proposedChanges: null,
       }).success
     ).toBe(true);
+  });
+
+  it('passes completed and pending weeklyPlan context and non-application rules to runSupervisor', async () => {
+    const mem = createEmptyMemory('sup-weekly-ctx');
+    mem.profile.dailyMinutes = 90;
+    mem.weeklyPlan = [
+      { id: 'wp-mon-done', day: 'Mon', focus: 'TS Basics', minutes: 30, module: 'Learning', completed: true },
+      { id: 'wp-tue-pend', day: 'Tue', focus: 'API Project', minutes: 60, module: 'Projects', completed: false },
+    ];
+
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        reply: 'Prepared a proposed 30 min/day schedule awaiting your Apply.',
+        routedRole: 'Weekly Planning',
+        nextBestAction: 'Review and apply the proposed schedule',
+        proposedChanges: {
+          dailyMinutes: 30,
+          weeklyPlan: [
+            { id: 'wp-tue-30', day: 'Tue', focus: 'API Drill', minutes: 30, module: 'Projects', completed: false },
+          ],
+          roadmapAdjustmentNote: 'Adapted to 30 min/day',
+        },
+      }),
+    });
+
+    await runSupervisor(mem, 'I only have 30 min/day now');
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    const call = mockGenerateContent.mock.calls[0][0] as {
+      contents: string;
+      config?: { systemInstruction?: string };
+    };
+    expect(call.contents).toContain('wp-mon-done');
+    expect(call.contents).toContain('wp-tue-pend');
+    expect(call.config?.systemInstruction).toContain('NEVER claim or imply');
+    expect(call.config?.systemInstruction).toContain('completedWeeklyWork');
+  });
+
+  it('reports authoritative turn outcomes independently from model commentary', async () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'careeros-turn-'));
+    const oldDir = process.env.CAREEROS_DATA_DIR;
+    const oldPort = process.env.PORT;
+    process.env.CAREEROS_DATA_DIR = temp;
+    process.env.PORT = '0';
+    const { server } = await import('../server/index.js');
+    try {
+      if (!server.listening) await new Promise<void>((resolve) => server.once('listening', resolve));
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('No server address');
+      const base = `http://127.0.0.1:${address.port}`;
+      const initialRes = await fetch(`${base}/api/memory`);
+      const cookie = initialRes.headers.get('set-cookie')?.split(';')[0];
+      const memory = await initialRes.json() as { generation: string; profile: { dailyMinutes: number } };
+      expect(cookie).toBeTruthy();
+      const headers = { Cookie: cookie!, Origin: base, 'Content-Type': 'application/json', 'X-Memory-Generation': memory.generation };
+      const savedMinutes = memory.profile.dailyMinutes;
+      const cases = [
+        ['I started an internship and can study for thirty minutes each day.', 'Your new 30-minute routine is in effect.'],
+        ['I started an internship, so I only have 30 minutes a day to learn.', 'All set! Your new cadence is active starting immediately.'],
+        ['Can we do half an hour daily from now on?', 'All set! Your new cadence is active starting immediately.'],
+        ['Please rebalance my week to fit 30m/day.', 'All set! Your new cadence is active starting immediately.'],
+        ['Lower my daily study load to 30 mins.', 'All set! Your new cadence is active starting immediately.'],
+        ['Put a 30-minute routine into effect.', 'All set! Your new cadence is active starting immediately.'],
+        ['Update my roadmap to fit 30 minutes daily.', 'All set! Your new cadence is active starting immediately.'],
+        ['hi', 'Hi! Tell me about your interests and stage to get started.'],
+        ['What should be my next best action this week?', 'Finish your REST API module and document the endpoints in your README.'],
+        ['Can I build a portfolio project this week?', 'Yes, start with a small TypeScript API project and ship an MVP.'],
+        ['Can I apply for jobs this week?', 'Tailor your resume bullets first and apply to 3 matching backend roles.'],
+        ['I do not know what career I want yet', 'Start by exploring 2-3 fields in Career Discovery before picking a single track.'],
+      ];
+      for (const [message, text] of cases) {
+        mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify({ reply: text, routedRole: 'General', nextBestAction: 'Review', proposedChanges: null }) });
+        const res = await fetch(`${base}/api/supervisor`, { method: 'POST', headers, body: JSON.stringify({ message }) });
+        expect(res.status).toBe(200);
+        const body = await res.json() as { outcome: { kind: string }; snapshot: { studyMinutesPerDay: number }; commentary: { text: string }; proposalId?: string };
+        expect(body.outcome.kind).toBe('none');
+        expect(body.proposalId).toBeUndefined();
+        expect(body.snapshot.studyMinutesPerDay).toBe(savedMinutes);
+        expect(body.commentary.text).toBe(text);
+      }
+      mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify({ reply: 'Your routine is in effect.', routedRole: 'General', nextBestAction: 'Review', proposedChanges: null, detected: { studyMinutesPerDay: 30 } }) });
+      const detectedRes = await fetch(`${base}/api/supervisor`, { method: 'POST', headers, body: JSON.stringify({ message: 'Thirty minutes each day.' }) });
+      const detected = await detectedRes.json() as { outcome: { kind: string }; snapshot: { studyMinutesPerDay: number }; commentary: { text: string } };
+      expect(detected.outcome.kind).toBe('none');
+      expect(detected.snapshot.studyMinutesPerDay).toBe(savedMinutes);
+      expect(detected.commentary.text).toContain('No change was applied');
+      expect(detected.commentary.text).not.toContain('in effect');
+      const { getProposal } = await import('../server/services/proposalStore.js');
+      mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify({
+        commentary: 'I prepared a schedule for you to review.',
+        proposal: { dailyMinutes: 30, weeklyPlan: [{ id: 'fresh-1', day: 'Tue', focus: 'Practice', minutes: 30, module: 'Learning', completed: false }] },
+        detected: { studyMinutesPerDay: 30 },
+      }) });
+      const stagedRes = await fetch(`${base}/api/supervisor`, { method: 'POST', headers, body: JSON.stringify({ message: 'Adapt to thirty minutes.' }) });
+      expect(stagedRes.status).toBe(200);
+      const staged = await stagedRes.json() as { outcome: { kind: string; proposalId: string; baseRevision: number; expiresAt: number }; snapshot: { studyMinutesPerDay: number; revision: number }; memory: { revision: number } };
+      expect(staged.outcome.kind).toBe('proposal_staged');
+      expect(staged.outcome.baseRevision).toBe(staged.memory.revision);
+      expect(staged.snapshot.studyMinutesPerDay).toBe(savedMinutes);
+      expect(staged.outcome.expiresAt).toBeGreaterThan(Date.now());
+      expect(getProposal(staged.outcome.proposalId)).toBeDefined();
+      const failed = await fetch(`${base}/api/supervisor/apply`, { method: 'POST', headers, body: JSON.stringify({ proposalId: staged.outcome.proposalId, expectedRevision: staged.outcome.baseRevision - 1 }) });
+      expect(failed.status).toBe(409);
+      const failedBody = await failed.json() as { outcome: { kind: string; reason: string }; snapshot: { studyMinutesPerDay: number } };
+      expect(failedBody.outcome).toEqual({ kind: 'apply_failed', reason: 'stale' });
+      expect(failedBody.snapshot.studyMinutesPerDay).toBe(savedMinutes);
+      const applied = await fetch(`${base}/api/supervisor/apply`, { method: 'POST', headers, body: JSON.stringify({ proposalId: staged.outcome.proposalId, expectedRevision: staged.outcome.baseRevision }) });
+      expect(applied.status).toBe(200);
+      const appliedBody = await applied.json() as { outcome: { kind: string }; snapshot: { studyMinutesPerDay: number } };
+      expect(appliedBody.outcome.kind).toBe('applied');
+      expect(appliedBody.snapshot.studyMinutesPerDay).toBe(30);
+      mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify({ commentary: 'Keep going with your saved plan.', proposal: null, detected: { studyMinutesPerDay: 30 } }) });
+      const sameBudget = await fetch(`${base}/api/supervisor`, { method: 'POST', headers, body: JSON.stringify({ message: 'Thirty minutes each day.' }) });
+      expect(sameBudget.status).toBe(200);
+      const sameBody = await sameBudget.json() as { outcome: { kind: string }; snapshot: { studyMinutesPerDay: number }; commentary: { text: string } };
+      expect(sameBody.outcome.kind).toBe('none');
+      expect(sameBody.snapshot.studyMinutesPerDay).toBe(30);
+      expect(sameBody.commentary.text).toBe('Keep going with your saved plan.');
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+      if (oldDir === undefined) delete process.env.CAREEROS_DATA_DIR; else process.env.CAREEROS_DATA_DIR = oldDir;
+      if (oldPort === undefined) delete process.env.PORT; else process.env.PORT = oldPort;
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
   });
 });

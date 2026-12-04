@@ -475,6 +475,68 @@ async function executeJsonAttempt(
   return JSON.parse(sanitizeModelJSON(text)) as unknown;
 }
 
+interface SchemaFailureSnapshot {
+  issueCodes: string[];
+  fields: string[];
+  issues: SanitizedSchemaIssue[];
+}
+
+function initProviderClient(ctx: GeminiDiagnosticsContext, signal?: AbortSignal): GoogleGenAI {
+  if (signal?.aborted) {
+    emitFailureLog(ctx, 'cancelled');
+    throw toSafeGenerationError(new RequestCancelledError(), true);
+  }
+  try {
+    return getClient();
+  } catch (err) {
+    emitFailureLog(ctx, classifyGeminiError(err, false));
+    throw toSafeGenerationError(err, false);
+  }
+}
+
+function handleProviderAttemptError(
+  err: unknown,
+  ctx: GeminiDiagnosticsContext,
+  attempt: number,
+  signal?: AbortSignal,
+  priorSchemaFailure?: SchemaFailureSnapshot
+): boolean {
+  ctx.providerStatus = getErrorStatus(err) ?? null;
+  if (err instanceof RequestTimeoutError) {
+    ctx.timedOut = true;
+  }
+  if (signal?.aborted || err instanceof RequestCancelledError) {
+    emitFailureLog(
+      ctx,
+      'cancelled',
+      priorSchemaFailure?.issueCodes,
+      priorSchemaFailure?.fields,
+      priorSchemaFailure?.issues
+    );
+    throw toSafeGenerationError(err, true);
+  }
+  return attempt < MAX_ATTEMPTS && isTransientError(err);
+}
+
+function throwFinalGenerationError(
+  ctx: GeminiDiagnosticsContext,
+  lastError: unknown,
+  priorSchemaFailure?: SchemaFailureSnapshot
+): never {
+  const category = classifyGeminiError(lastError, false);
+  if (category === 'timeout') {
+    ctx.timedOut = true;
+  }
+  emitFailureLog(
+    ctx,
+    category,
+    priorSchemaFailure?.issueCodes,
+    priorSchemaFailure?.fields,
+    priorSchemaFailure?.issues
+  );
+  throw toSafeGenerationError(lastError, false);
+}
+
 export async function generateStructuredJSON<T>(
   systemInstruction: string,
   userPrompt: string,
@@ -483,19 +545,7 @@ export async function generateStructuredJSON<T>(
 ): Promise<T> {
   return ensureAiDiagnosticsContext('internal', async () => {
     const ctx = diagnosticsStorage.getStore()!;
-
-    if (signal?.aborted) {
-      emitFailureLog(ctx, 'cancelled');
-      throw toSafeGenerationError(new RequestCancelledError(), true);
-    }
-
-    let ai: GoogleGenAI;
-    try {
-      ai = getClient();
-    } catch (err) {
-      emitFailureLog(ctx, classifyGeminiError(err, false));
-      throw toSafeGenerationError(err, false);
-    }
+    const ai = initProviderClient(ctx, signal);
 
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -511,26 +561,13 @@ export async function generateStructuredJSON<T>(
         )) as T;
       } catch (err) {
         lastError = err;
-        ctx.providerStatus = getErrorStatus(err) ?? null;
-        if (err instanceof RequestTimeoutError) {
-          ctx.timedOut = true;
-        }
-        if (signal?.aborted || err instanceof RequestCancelledError) {
-          emitFailureLog(ctx, 'cancelled');
-          throw toSafeGenerationError(err, true);
-        }
-        if (attempt >= MAX_ATTEMPTS || !isTransientError(err)) {
+        if (!handleProviderAttemptError(err, ctx, attempt, signal)) {
           break;
         }
       }
     }
 
-    const category = classifyGeminiError(lastError, false);
-    if (category === 'timeout') {
-      ctx.timedOut = true;
-    }
-    emitFailureLog(ctx, category);
-    throw toSafeGenerationError(lastError, false);
+    throwFinalGenerationError(ctx, lastError);
   });
 }
 
@@ -558,6 +595,40 @@ function buildCorrectiveFeedback(sanitizedIssues: SanitizedSchemaIssue[]): strin
   ].join('\n');
 }
 
+class SchemaValidationFailedError extends Error {}
+
+function checkDeadlineOrAbort(
+  ctx: GeminiDiagnosticsContext,
+  deadlineAt: number,
+  signal?: AbortSignal,
+  priorSchemaFailure?: SchemaFailureSnapshot
+): number {
+  if (signal?.aborted) {
+    emitFailureLog(
+      ctx,
+      'cancelled',
+      priorSchemaFailure?.issueCodes,
+      priorSchemaFailure?.fields,
+      priorSchemaFailure?.issues
+    );
+    throw toSafeGenerationError(new RequestCancelledError(), true);
+  }
+
+  const remainingMs = deadlineAt - Date.now();
+  if (remainingMs <= 0) {
+    ctx.timedOut = true;
+    emitFailureLog(
+      ctx,
+      'timeout',
+      priorSchemaFailure?.issueCodes,
+      priorSchemaFailure?.fields,
+      priorSchemaFailure?.issues
+    );
+    throw toSafeGenerationError(new RequestTimeoutError(), false);
+  }
+  return remainingMs;
+}
+
 export async function generateValidatedJSON<T>(
   systemInstruction: string,
   userPrompt: string,
@@ -576,55 +647,18 @@ export async function generateValidatedJSON<T>(
 
   return ensureAiDiagnosticsContext('internal', async () => {
     const ctx = diagnosticsStorage.getStore()!;
-
-    if (signal?.aborted) {
-      emitFailureLog(ctx, 'cancelled');
-      throw toSafeGenerationError(new RequestCancelledError(), true);
-    }
-
-    let ai: GoogleGenAI;
-    try {
-      ai = getClient();
-    } catch (err) {
-      emitFailureLog(ctx, classifyGeminiError(err, false));
-      throw toSafeGenerationError(err, false);
-    }
+    const ai = initProviderClient(ctx, signal);
 
     const effectiveTimeoutMs =
       Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 25000;
     const deadlineAt = Date.now() + effectiveTimeoutMs;
 
-    let priorSchemaFailure:
-      | { issueCodes: string[]; fields: string[]; issues: SanitizedSchemaIssue[] }
-      | undefined;
+    let priorSchemaFailure: SchemaFailureSnapshot | undefined;
     let correctiveFeedback: string | null = null;
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      if (signal?.aborted) {
-        emitFailureLog(
-          ctx,
-          'cancelled',
-          priorSchemaFailure?.issueCodes,
-          priorSchemaFailure?.fields,
-          priorSchemaFailure?.issues
-        );
-        throw toSafeGenerationError(new RequestCancelledError(), true);
-      }
-
-      const remainingMs = deadlineAt - Date.now();
-      if (remainingMs <= 0) {
-        ctx.timedOut = true;
-        emitFailureLog(
-          ctx,
-          'timeout',
-          priorSchemaFailure?.issueCodes,
-          priorSchemaFailure?.fields,
-          priorSchemaFailure?.issues
-        );
-        throw toSafeGenerationError(new RequestTimeoutError(), false);
-      }
-
+      const remainingMs = checkDeadlineOrAbort(ctx, deadlineAt, signal, priorSchemaFailure);
       ctx.attemptCount = attempt;
       const attemptPrompt = correctiveFeedback
         ? `${userPrompt}\n\n${correctiveFeedback}`
@@ -663,44 +697,19 @@ export async function generateValidatedJSON<T>(
         }
 
         emitFailureLog(ctx, 'schema_validation', issueCodes, fields, sanitizedIssues);
-        throw new Error(invalidStructureMessage);
+        throw new SchemaValidationFailedError(invalidStructureMessage);
       } catch (err) {
-        if (err instanceof Error && err.message === invalidStructureMessage) {
-          throw err;
+        if (err instanceof SchemaValidationFailedError) {
+          throw new Error(err.message, { cause: err });
         }
         lastError = err;
-        ctx.providerStatus = getErrorStatus(err) ?? null;
-        if (err instanceof RequestTimeoutError) {
-          ctx.timedOut = true;
-        }
-        if (signal?.aborted || err instanceof RequestCancelledError) {
-          emitFailureLog(
-            ctx,
-            'cancelled',
-            priorSchemaFailure?.issueCodes,
-            priorSchemaFailure?.fields,
-            priorSchemaFailure?.issues
-          );
-          throw toSafeGenerationError(err, true);
-        }
-        if (attempt >= MAX_ATTEMPTS || !isTransientError(err)) {
+        if (!handleProviderAttemptError(err, ctx, attempt, signal, priorSchemaFailure)) {
           break;
         }
       }
     }
 
-    const category = classifyGeminiError(lastError, false);
-    if (category === 'timeout') {
-      ctx.timedOut = true;
-    }
-    emitFailureLog(
-      ctx,
-      category,
-      priorSchemaFailure?.issueCodes,
-      priorSchemaFailure?.fields,
-      priorSchemaFailure?.issues
-    );
-    throw toSafeGenerationError(lastError, false);
+    throwFinalGenerationError(ctx, lastError, priorSchemaFailure);
   });
 }
 

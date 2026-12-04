@@ -1,6 +1,22 @@
-import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { validateAdaptiveSchedule } from '../server/services/adaptivePlan';
 import { getMemory, saveMemory, resetMemory } from '../server/services/memoryStore';
+
+const TEMP_ROOT = path.join(os.tmpdir(), `careeros-adap-${process.pid}-${Date.now()}`);
+const origDataDir = process.env.CAREEROS_DATA_DIR;
+
+beforeAll(() => {
+  process.env.CAREEROS_DATA_DIR = path.join(TEMP_ROOT, 'sessions');
+});
+
+afterAll(() => {
+  if (origDataDir === undefined) delete process.env.CAREEROS_DATA_DIR;
+  else process.env.CAREEROS_DATA_DIR = origDataDir;
+  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
+});
 
 describe('Adaptive Plan Validation & Revision Protocol (Phase B)', () => {
   it('accepts 10 + 20 minutes on Monday with 30-minute daily budget', () => {

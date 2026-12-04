@@ -11,11 +11,13 @@
 
 ## Shared Student Memory & Optimistic Concurrency
 - **`src/shared/types.ts`:** Canonical `StudentMemory` schema and Zod profile schemas (`StudentProfileSchema`, `StudentProfilePatchSchema`) shared between frontend and backend.
-- **`server/services/memoryStore.ts`:** Validates session IDs (`^[a-zA-Z0-9_-]{1,64}$`), creates fresh guest state via `createEmptyMemory(sid)`, and increments a monotonic `revision` on every `saveMemory`.
+- **`server/services/memoryStore.ts`:** Validates session IDs (`^[a-zA-Z0-9_-]{1,64}$`), creates fresh guest state via `createEmptyMemory(sid)` only when the session file is missing (`ENOENT`), migrates missing legacy `revision` fields in memory, validates stored JSON structure via `StoredStudentMemorySchema` + session-ID verification, and increments a monotonic `revision` on every `saveMemory` (with accidental-overwrite and revision-regression guards). Real read errors, malformed JSON, and invalid stored structures raise `MemoryStorageReadError` without overwriting or mutating existing files.
 - **Conflict & Reset Safety:**
   - `PUT /api/memory` and `POST /api/supervisor/apply` require `expectedRevision` and return `409 REVISION_CONFLICT` on mismatch.
   - AI writer endpoints (`/api/discover`, `/api/select-career`, `/api/opportunities/analyze`, `/api/jobs/analyze`, `/api/supervisor`) capture `baseRev` before awaiting Gemini and reject stale writes with `409 REVISION_CONFLICT`.
   - `PUT /api/memory` and `POST /api/select-career` preserve completed milestones, learning tasks, projects, and weekly plan items via `mergePreservingCompleted` / completed-ID filtering.
+  - `GET/PUT/DELETE /api/memory` and AI endpoints surface a safe `503` on `MemoryStorageReadError` without leaking file paths, session IDs, raw data, or stack traces. Explicit recovery (`POST /api/memory/recover` / `recoverCorruptedMemory`) quarantines corrupted bytes into an isolated quarantine directory before initializing a fresh session.
+  - Persisted URL fields (`resourceUrl`, `githubUrl`, `sourceUrl`, `applications[].url`) are validated with `SafeHttpUrlSchema` (`http:` / `https:` only, or empty optional where allowed) across `PUT /api/memory`, `POST /api/select-career`, `POST /api/opportunities/analyze`, and `POST /api/jobs/analyze`, alongside frontend render guards.
   - `src/lib/api.ts` (`acceptAcknowledgedMemory`) rejects stale pre-reset responses, cross-session payloads, and decreasing revisions.
 
 ---

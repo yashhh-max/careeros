@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { CheckCircle2, Circle, Map } from 'lucide-react';
 import { StudentMemory } from '../shared/types';
 import { getErrorMessage, saveMemory } from '../lib/api';
@@ -10,16 +10,18 @@ interface Props {
 
 export async function toggleRoadmapMilestone(memory: StudentMemory, id: string): Promise<StudentMemory> {
   const nextRoadmap = memory.roadmap.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m));
-  return saveMemory({ roadmap: nextRoadmap }, memory.revision);
+  return saveMemory({ roadmap: nextRoadmap }, memory.revision, memory.generation);
 }
 
 export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
+  const savingRef = useRef(false);
 
   const toggleMilestone = async (id: string) => {
-    if (savingId) return;
+    if (savingRef.current || savingId !== null) return;
+    savingRef.current = true;
     setSavingId(id);
     setError('');
     setStatusMessage('Saving milestone...');
@@ -31,6 +33,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
       setStatusMessage('');
       setError(getErrorMessage(err, 'Failed to save milestone progress.'));
     } finally {
+      savingRef.current = false;
       setSavingId(null);
     }
   };
@@ -73,35 +76,42 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
               <div key={h} className="space-y-3">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{h}</h2>
                 <div className="grid gap-3">
-                  {items.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => toggleMilestone(m.id)}
-                      disabled={savingId !== null}
-                      aria-pressed={m.completed}
-                      className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
-                    >
-                      {m.completed ? (
-                        <CheckCircle2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
-                      ) : (
-                        <Circle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
-                      )}
-                      <span className="flex-1">
-                        <span className={`block font-semibold ${m.completed ? 'line-through text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
-                          {m.title}
+                  {items.map((m) => {
+                    const isSavingAny = savingId !== null;
+                    const isSavingItem = savingId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => toggleMilestone(m.id)}
+                        aria-pressed={m.completed}
+                        aria-disabled={isSavingAny || undefined}
+                        aria-busy={isSavingItem || undefined}
+                        className={`flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950 ${
+                          isSavingAny ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-indigo-300'
+                        }`}
+                      >
+                        {m.completed ? (
+                          <CheckCircle2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
+                        ) : (
+                          <Circle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
+                        )}
+                        <span className="flex-1">
+                          <span className={`block font-semibold ${m.completed ? 'line-through text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
+                            {m.title}
+                          </span>
+                          <span className="mt-1 block text-sm text-slate-600 dark:text-slate-400">{m.description}</span>
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {m.skillsGained.map((s) => (
+                              <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                                {s}
+                              </span>
+                            ))}
+                          </span>
                         </span>
-                        <span className="mt-1 block text-sm text-slate-600 dark:text-slate-400">{m.description}</span>
-                        <span className="mt-2 flex flex-wrap gap-1.5">
-                          {m.skillsGained.map((s) => (
-                            <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-                              {s}
-                            </span>
-                          ))}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );

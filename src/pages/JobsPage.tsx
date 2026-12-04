@@ -3,11 +3,20 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { ApplicationStatus, StudentMemory } from '../shared/types';
 import { apiFetch, getErrorMessage, saveMemory } from '../lib/api';
 
-export async function analyzeJobDescription(role: string, company: string, jdText: string): Promise<StudentMemory> {
-  const res = await apiFetch<{ memory: StudentMemory }>('/api/jobs/analyze', {
-    method: 'POST',
-    body: JSON.stringify({ role, company: company || 'Target Company', jdText }),
-  });
+export async function analyzeJobDescription(
+  role: string,
+  company: string,
+  jdText: string,
+  expectedGeneration?: string
+): Promise<StudentMemory> {
+  const res = await apiFetch<{ memory: StudentMemory }>(
+    '/api/jobs/analyze',
+    {
+      method: 'POST',
+      body: JSON.stringify({ role, company: company || 'Target Company', jdText }),
+    },
+    expectedGeneration
+  );
   return res.memory;
 }
 
@@ -19,7 +28,7 @@ export async function updateJobApplicationStatus(
   const nextApps = memory.applications.map((a) =>
     a.id === id ? { ...a, status, updatedAt: new Date().toISOString() } : a
   );
-  return saveMemory({ applications: nextApps }, memory.revision);
+  return saveMemory({ applications: nextApps }, memory.revision, memory.generation);
 }
 
 const STATUSES: ApplicationStatus[] = ['Saved', 'Preparing', 'Applied', 'Interview', 'Offer', 'Rejected'];
@@ -45,7 +54,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
     setError('');
     setStatusMessage('Analyzing job description...');
     try {
-      const updated = await analyzeJobDescription(role, company, jdText);
+      const updated = await analyzeJobDescription(role, company, jdText, memory.generation);
       onUpdate(updated);
       setRole('');
       setCompany('');

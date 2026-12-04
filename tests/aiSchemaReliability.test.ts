@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyMemory } from '../src/shared/types';
 import {
   generateValidatedJSON,
@@ -33,8 +36,21 @@ vi.mock('@google/genai', () => ({
   }),
 }));
 
+const TEMP_ROOT = path.join(os.tmpdir(), `careeros-aischema-${process.pid}-${Date.now()}`);
+const origDataDir = process.env.CAREEROS_DATA_DIR;
+
 describe('CareerOS AI Schema Reliability & Bounded Recovery', () => {
   const origKey = process.env.GOOGLE_API_KEY;
+
+  beforeAll(() => {
+    process.env.CAREEROS_DATA_DIR = path.join(TEMP_ROOT, 'sessions');
+  });
+
+  afterAll(() => {
+    if (origDataDir === undefined) delete process.env.CAREEROS_DATA_DIR;
+    else process.env.CAREEROS_DATA_DIR = origDataDir;
+    fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
+  });
 
   beforeEach(() => {
     process.env.GOOGLE_API_KEY = 'secret-test-api-key-value';

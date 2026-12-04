@@ -4,8 +4,12 @@ import { GeneratedWeeklyPlanItemSchema, SavedWeeklyPlanItemSchema } from '../ser
 import {
   applyMemoryPatch,
   hasUniqueIds,
+  JobApplicationSchema,
+  LearningTaskSchema,
   MemoryPatchSchema,
   mergePreservingCompleted,
+  OpportunityItemSchema,
+  ProjectItemSchema,
 } from '../server/services/memoryPatch';
 
 describe('memoryPatch pure validation, merging & weekly constraints', () => {
@@ -242,6 +246,300 @@ describe('memoryPatch pure validation, merging & weekly constraints', () => {
     if (!overDayAggregate.ok) {
       expect(overDayAggregate.status).toBe(400);
       expect(String(overDayAggregate.body.error)).toContain('exceeds daily budget');
+    }
+  });
+
+  it('allows valid http/https URLs (including mixed-case and surrounding whitespace) across all URL fields', () => {
+    const validUrls = [
+      'https://example.com/path?query=1#hash',
+      'http://localhost:3000/callback',
+      '  HTTPS://Example.COM/MixedCase  ',
+      'HtTp://docs.example.org/guide',
+    ];
+
+    for (const rawUrl of validUrls) {
+      const parsed = MemoryPatchSchema.safeParse({
+        expectedRevision: 0,
+        learningTasks: [
+          {
+            id: 't1',
+            title: 'Task',
+            skill: 'TS',
+            estimatedMinutes: 20,
+            resourceTitle: 'Docs',
+            resourceUrl: rawUrl,
+            completed: false,
+          },
+        ],
+        projects: [
+          {
+            id: 'p1',
+            title: 'Proj',
+            difficulty: 'Beginner',
+            techStack: ['TS'],
+            objectives: ['Build'],
+            milestones: [],
+            estimatedHours: 5,
+            status: 'Suggested',
+            githubUrl: rawUrl,
+          },
+        ],
+        opportunities: [
+          {
+            id: 'o1',
+            title: 'Hackathon',
+            category: 'Hackathon',
+            organizer: 'Org',
+            deadline: '2026-12-31',
+            eligibility: 'Students',
+            relevanceReason: 'Match',
+            sourceUrl: rawUrl,
+            verifiedStatus: 'User-Submitted Analysis',
+            bookmarked: true,
+          },
+        ],
+        applications: [
+          {
+            id: 'a1',
+            role: 'Intern',
+            company: 'Acme',
+            url: rawUrl,
+            matchingSkills: ['TS'],
+            missingSkills: [],
+            prepSteps: ['Apply'],
+            status: 'Saved',
+            updatedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+      });
+
+      expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        const expected = rawUrl.trim();
+        expect(parsed.data.learningTasks?.[0].resourceUrl).toBe(expected);
+        expect(parsed.data.projects?.[0].githubUrl).toBe(expected);
+        expect(parsed.data.opportunities?.[0].sourceUrl).toBe(expected);
+        expect(parsed.data.applications?.[0].url).toBe(expected);
+      }
+    }
+  });
+
+  it('preserves legacy empty-string compatibility and undefined optional URL fields', () => {
+    const emptyPatch = MemoryPatchSchema.safeParse({
+      expectedRevision: 0,
+      learningTasks: [
+        {
+          id: 't-empty',
+          title: 'Task',
+          skill: 'JS',
+          estimatedMinutes: 15,
+          resourceTitle: 'None',
+          resourceUrl: '',
+          completed: false,
+        },
+      ],
+      projects: [
+        {
+          id: 'p-empty',
+          title: 'Proj',
+          difficulty: 'Beginner',
+          techStack: [],
+          objectives: [],
+          milestones: [],
+          estimatedHours: 2,
+          status: 'Suggested',
+          githubUrl: '',
+        },
+      ],
+      opportunities: [
+        {
+          id: 'o-empty',
+          title: 'Opp',
+          category: 'Workshop',
+          organizer: 'Org',
+          deadline: 'TBD',
+          eligibility: 'All',
+          relevanceReason: 'Relevant',
+          sourceUrl: '',
+          verifiedStatus: 'User-Submitted Analysis',
+          bookmarked: false,
+        },
+      ],
+      applications: [
+        {
+          id: 'a-empty',
+          role: 'Engineer',
+          company: 'Acme',
+          url: '',
+          matchingSkills: [],
+          missingSkills: [],
+          prepSteps: [],
+          status: 'Saved',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    });
+    expect(emptyPatch.success).toBe(true);
+    if (emptyPatch.success) {
+      expect(emptyPatch.data.learningTasks?.[0].resourceUrl).toBe('');
+      expect(emptyPatch.data.projects?.[0].githubUrl).toBe('');
+      expect(emptyPatch.data.opportunities?.[0].sourceUrl).toBe('');
+      expect(emptyPatch.data.applications?.[0].url).toBe('');
+    }
+
+    const projectUndefined = ProjectItemSchema.safeParse({
+      id: 'p-undef',
+      title: 'Proj',
+      difficulty: 'Beginner',
+      techStack: [],
+      objectives: [],
+      milestones: [],
+      estimatedHours: 2,
+      status: 'Suggested',
+      githubUrl: undefined,
+    });
+    expect(projectUndefined.success).toBe(true);
+    if (projectUndefined.success) {
+      expect(projectUndefined.data.githubUrl).toBeUndefined();
+    }
+
+    const appOmitted = JobApplicationSchema.safeParse({
+      id: 'a-omit',
+      role: 'Engineer',
+      company: 'Acme',
+      matchingSkills: [],
+      missingSkills: [],
+      prepSteps: [],
+      status: 'Saved',
+      updatedAt: '2026-12-01T00:00:00Z',
+    });
+    expect(appOmitted.success).toBe(true);
+    if (appOmitted.success) {
+      expect(appOmitted.data.url).toBeUndefined();
+    }
+
+    expect(
+      LearningTaskSchema.safeParse({
+        id: 't-undef',
+        title: 'Task',
+        skill: 'JS',
+        estimatedMinutes: 15,
+        resourceTitle: 'Docs',
+        resourceUrl: undefined,
+        completed: false,
+      }).success
+    ).toBe(false);
+
+    expect(
+      OpportunityItemSchema.safeParse({
+        id: 'o-undef',
+        title: 'Opp',
+        category: 'Workshop',
+        organizer: 'Org',
+        deadline: 'TBD',
+        eligibility: 'All',
+        relevanceReason: 'Relevant',
+        sourceUrl: undefined,
+        verifiedStatus: 'User-Submitted Analysis',
+        bookmarked: false,
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects javascript:, data:, other unsafe protocols, obfuscated variants, and malformed nonempty URLs across all 4 fields', () => {
+    const unsafeOrMalformedUrls = [
+      'javascript:alert(1)',
+      'JaVaScRiPt:alert(document.cookie)',
+      '  javascript:alert(1)  ',
+      'java\tscript:alert(1)',
+      'java\nscript:alert(1)',
+      '\u0000javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'DaTa:text/plain;base64,SGVsbG8=',
+      'vbscript:msgbox(1)',
+      'file:///etc/passwd',
+      'not a valid url',
+      '/relative/path',
+      '//evil.example.com/path',
+      'https://',
+      `https://example.com/${'a'.repeat(1000)}`,
+    ];
+
+    for (const badUrl of unsafeOrMalformedUrls) {
+      expect(
+        LearningTaskSchema.safeParse({
+          id: 't-bad',
+          title: 'Task',
+          skill: 'JS',
+          estimatedMinutes: 15,
+          resourceTitle: 'Bad',
+          resourceUrl: badUrl,
+          completed: false,
+        }).success
+      ).toBe(false);
+
+      expect(
+        ProjectItemSchema.safeParse({
+          id: 'p-bad',
+          title: 'Proj',
+          difficulty: 'Beginner',
+          techStack: [],
+          objectives: [],
+          milestones: [],
+          estimatedHours: 2,
+          status: 'Suggested',
+          githubUrl: badUrl,
+        }).success
+      ).toBe(false);
+
+      expect(
+        OpportunityItemSchema.safeParse({
+          id: 'o-bad',
+          title: 'Opp',
+          category: 'Hackathon',
+          organizer: 'Org',
+          deadline: 'TBD',
+          eligibility: 'All',
+          relevanceReason: 'Match',
+          sourceUrl: badUrl,
+          verifiedStatus: 'User-Submitted Analysis',
+          bookmarked: false,
+        }).success
+      ).toBe(false);
+
+      expect(
+        JobApplicationSchema.safeParse({
+          id: 'a-bad',
+          role: 'Intern',
+          company: 'Acme',
+          url: badUrl,
+          matchingSkills: [],
+          missingSkills: [],
+          prepSteps: [],
+          status: 'Saved',
+          updatedAt: '2026-12-01T00:00:00Z',
+        }).success
+      ).toBe(false);
+
+      expect(
+        MemoryPatchSchema.safeParse({
+          expectedRevision: 0,
+          opportunities: [
+            {
+              id: 'o-bad-patch',
+              title: 'Opp',
+              category: 'Hackathon',
+              organizer: 'Org',
+              deadline: 'TBD',
+              eligibility: 'All',
+              relevanceReason: 'Match',
+              sourceUrl: badUrl,
+              verifiedStatus: 'User-Submitted Analysis',
+              bookmarked: false,
+            },
+          ],
+        }).success
+      ).toBe(false);
     }
   });
 });

@@ -1,5 +1,8 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
 import fs from 'node:fs';
+import type { Server } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getMemory, saveMemory } from '../server/services/memoryStore';
 
 const mockGenerateContent = vi.fn();
@@ -14,20 +17,51 @@ vi.mock('@google/genai', () => ({
   }),
 }));
 
-let baseUrl: string;
+const TEMP_ROOT = path.join(os.tmpdir(), `careeros-b2rem-${process.pid}-${Date.now()}`);
+const origDataDir = process.env.CAREEROS_DATA_DIR;
+const origPort = process.env.PORT;
+const origGoogleKey = process.env.GOOGLE_API_KEY;
+
+let baseUrl = '';
+let serverInstance: Server | undefined;
 
 beforeAll(async () => {
-  process.env.PORT = '19423';
+  process.env.CAREEROS_DATA_DIR = path.join(TEMP_ROOT, 'sessions');
+  process.env.PORT = '0';
   process.env.GOOGLE_API_KEY = 'test-key-b2-rem';
-  await import('../server/index.js');
-  await new Promise((r) => setTimeout(r, 150));
-  baseUrl = 'http://127.0.0.1:19423';
+  const mod = await import('../server/index.js');
+  serverInstance = mod.server;
+  if (!serverInstance.listening) {
+    await new Promise<void>((resolve, reject) => {
+      serverInstance!.once('listening', () => resolve());
+      serverInstance!.once('error', (err) => reject(err));
+    });
+  }
+  const addr = serverInstance.address();
+  const port = typeof addr === 'object' && addr ? addr.port : 19423;
+  baseUrl = `http://127.0.0.1:${port}`;
+});
+
+afterAll(async () => {
+  if (serverInstance) {
+    await new Promise<void>((resolve, reject) => {
+      serverInstance!.close((err) => (err ? reject(err) : resolve()));
+    });
+    serverInstance = undefined;
+  }
+  if (origDataDir === undefined) delete process.env.CAREEROS_DATA_DIR;
+  else process.env.CAREEROS_DATA_DIR = origDataDir;
+  if (origPort === undefined) delete process.env.PORT;
+  else process.env.PORT = origPort;
+  if (origGoogleKey === undefined) delete process.env.GOOGLE_API_KEY;
+  else process.env.GOOGLE_API_KEY = origGoogleKey;
+  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 });
 
 async function newCookieJar() {
   const res = await fetch(`${baseUrl}/api/memory`);
   const cookie = (res.headers.get('set-cookie') || '').split(';')[0] || '';
-  const mem = (await res.json()) as { revision: number };
+  const mem = (await res.json()) as { revision: number; generation: string };
   return { headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: baseUrl }, mem };
 }
 
@@ -42,7 +76,7 @@ describe('Phase B2 Remaining Scenarios (T05-T30)', () => {
 
     const discoverPromise = fetch(`${baseUrl}/api/discover`, {
       method: 'POST',
-      headers: h,
+      headers: { ...h, 'X-Memory-Generation': m0.generation },
       body: JSON.stringify({ name: 'Riya' }),
     });
 
@@ -50,7 +84,11 @@ describe('Phase B2 Remaining Scenarios (T05-T30)', () => {
     const putRes = await fetch(`${baseUrl}/api/memory`, {
       method: 'PUT',
       headers: h,
-      body: JSON.stringify({ resumeDraft: 'Newer edit', expectedRevision: m0.revision }),
+      body: JSON.stringify({
+        resumeDraft: 'Newer edit',
+        expectedRevision: m0.revision,
+        expectedGeneration: m0.generation,
+      }),
     });
     expect(putRes.status).toBe(200);
 
@@ -77,6 +115,7 @@ describe('Phase B2 Remaining Scenarios (T05-T30)', () => {
       headers: h,
       body: JSON.stringify({
         expectedRevision: m0.revision,
+        expectedGeneration: m0.generation,
         profile: { dailyMinutes: 30 },
         weeklyPlan: [
           { id: 'w1', day: 'Mon', focus: 'A', minutes: 20, module: 'Learning', completed: false },

@@ -37,18 +37,22 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
     setError('');
     try {
       const split = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
-      const res = await apiFetch<{ memory: StudentMemory }>('/api/discover', {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          stage,
-          interests: split(interests),
-          strengths: split(strengths),
-          currentSkills: split(skills),
-          aspirations,
-          dailyMinutes: Number(dailyMinutes) || 60,
-        }),
-      });
+      const res = await apiFetch<{ memory: StudentMemory }>(
+        '/api/discover',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            stage,
+            interests: split(interests),
+            strengths: split(strengths),
+            currentSkills: split(skills),
+            aspirations,
+            dailyMinutes: Number(dailyMinutes) || 60,
+          }),
+        },
+        memory.generation
+      );
       onUpdate(res.memory);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to generate recommendations'));
@@ -61,10 +65,14 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
     setSelecting(careerTitle);
     setError('');
     try {
-      const res = await apiFetch<{ memory: StudentMemory }>('/api/select-career', {
-        method: 'POST',
-        body: JSON.stringify({ careerTitle }),
-      });
+      const res = await apiFetch<{ memory: StudentMemory }>(
+        '/api/select-career',
+        {
+          method: 'POST',
+          body: JSON.stringify({ careerTitle }),
+        },
+        memory.generation
+      );
       onUpdate(res.memory);
       onGoRoadmap();
     } catch (err) {

@@ -18,7 +18,7 @@ export const SettingsPage: React.FC<Props> = ({ memory, onUpdate }) => {
     setResetting(true);
     setError('');
     try {
-      const fresh = await resetMemory();
+      const fresh = await resetMemory(memory.generation);
       onUpdate(fresh);
       setConfirming(false);
     } catch (err) {

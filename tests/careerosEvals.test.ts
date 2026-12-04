@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -55,13 +56,14 @@ vi.mock('@google/genai', () => ({
   }),
 }));
 
-const EVAL_PORT = '19743';
-const BASE_URL = `http://127.0.0.1:${EVAL_PORT}`;
-const DATA_DIR = path.resolve(process.cwd(), '.data', 'sessions');
+const TEMP_ROOT = path.join(os.tmpdir(), `careeros-evals-${process.pid}-${Date.now()}`);
+const DATA_DIR = path.join(TEMP_ROOT, 'sessions');
+let BASE_URL = '';
 const createdSessionIds = new Set<string>();
 
 let httpServer: http.Server | undefined;
 
+const origDataDir = process.env.CAREEROS_DATA_DIR;
 const origPort = process.env.PORT;
 const origGoogleKey = process.env.GOOGLE_API_KEY;
 const origGeminiKey = process.env.GEMINI_API_KEY;
@@ -97,6 +99,15 @@ async function createEvalGuest(): Promise<EvalGuest> {
     },
     memory,
   };
+}
+
+function evalMutationHeaders(guest: EvalGuest): Record<string, string> {
+  return guest.memory.generation
+    ? {
+        ...guest.headers,
+        'X-Memory-Generation': guest.memory.generation,
+      }
+    : guest.headers;
 }
 
 function makeSelectCareerPayload(overrides: Partial<z.infer<typeof SelectCareerResponseSchema>> = {}) {
@@ -152,7 +163,8 @@ function makeSelectCareerPayload(overrides: Partial<z.infer<typeof SelectCareerR
 
 describe('CareerOS Deterministic Evaluation Harness', () => {
   beforeAll(async () => {
-    process.env.PORT = EVAL_PORT;
+    process.env.CAREEROS_DATA_DIR = DATA_DIR;
+    process.env.PORT = '0';
     process.env.GOOGLE_API_KEY = 'eval-mock-gemini-key';
     const mod = await import('../server/index.js');
     httpServer = mod.server;
@@ -162,6 +174,9 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
         httpServer!.once('error', (err) => reject(err));
       });
     }
+    const addr = httpServer.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 19743;
+    BASE_URL = `http://127.0.0.1:${port}`;
   });
 
   afterAll(async () => {
@@ -169,12 +184,9 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       await new Promise<void>((resolve) => httpServer!.close(() => resolve()));
     }
     clearProposalStoreForTests();
-    for (const sid of createdSessionIds) {
-      const filePath = path.join(DATA_DIR, `${sid}.json`);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    }
+    if (origDataDir === undefined) delete process.env.CAREEROS_DATA_DIR;
+    else process.env.CAREEROS_DATA_DIR = origDataDir;
+    fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
     if (origPort === undefined) delete process.env.PORT;
     else process.env.PORT = origPort;
     if (origGoogleKey === undefined) delete process.env.GOOGLE_API_KEY;
@@ -269,7 +281,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const discoverRes = await fetch(`${BASE_URL}/api/discover`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ stage: 'Class 10' }),
       });
       expect(discoverRes.status).toBe(200);
@@ -346,6 +358,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
         headers: guest.headers,
         body: JSON.stringify({
           expectedRevision: guest.memory.revision,
+          expectedGeneration: guest.memory.generation,
           profile: { dailyMinutes: 20 },
         }),
       });
@@ -364,7 +377,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const selectRes = await fetch(`${BASE_URL}/api/select-career`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ careerTitle: 'Data Engineer' }),
       });
       expect(selectRes.status).toBe(502);
@@ -393,6 +406,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
         headers: guest.headers,
         body: JSON.stringify({
           expectedRevision: guest.memory.revision,
+          expectedGeneration: guest.memory.generation,
           profile: { selectedCareer: 'Full Stack Developer', dailyMinutes: 90 },
           roadmap: [
             {
@@ -430,7 +444,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const supRes = await fetch(`${BASE_URL}/api/supervisor`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ message: userMessage }),
       });
       expect(supRes.status).toBe(200);
@@ -507,6 +521,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
         headers: guest.headers,
         body: JSON.stringify({
           expectedRevision: guest.memory.revision,
+          expectedGeneration: guest.memory.generation,
           profile: {
             selectedCareer: 'Frontend Developer',
             currentSkills: ['HTML', 'CSS'],
@@ -614,7 +629,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const pivotRes = await fetch(`${BASE_URL}/api/select-career`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ careerTitle: 'Data Engineer' }),
       });
       expect(pivotRes.status).toBe(200);
@@ -678,7 +693,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       // CareerOS does NOT gate AI routes on profile completeness; it passes explicit fallback text
       const profileAiRes = await fetch(`${BASE_URL}/api/profile/ai`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ mode: 'resume-review' }),
       });
       expect(profileAiRes.status).toBe(200);
@@ -688,14 +703,14 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       // Contract validation still rejects too-short required endpoint parameters
       const badSelect = await fetch(`${BASE_URL}/api/select-career`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ careerTitle: 'X' }),
       });
       expect(badSelect.status).toBe(400);
 
       const badJob = await fetch(`${BASE_URL}/api/jobs/analyze`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ role: 'SWE', company: 'Acme', jdText: 'short' }),
       });
       expect(badJob.status).toBe(400);
@@ -743,7 +758,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const supRes = await fetch(`${BASE_URL}/api/supervisor`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ message: 'Give me 25 min/day with 40 min sessions' }),
       });
       expect(supRes.status).toBe(200);
@@ -837,7 +852,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
 
       const selectRes = await fetch(`${BASE_URL}/api/select-career`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({ careerTitle: 'Security Analyst' }),
       });
       expect(selectRes.status).toBe(502);
@@ -906,7 +921,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       mockGenerateContent.mockRejectedValue(Object.assign(new Error('Provider down'), { status: 503 }));
       const jobRes = await fetch(`${BASE_URL}/api/jobs/analyze`, {
         method: 'POST',
-        headers: guest.headers,
+        headers: evalMutationHeaders(guest),
         body: JSON.stringify({
           role: 'Backend Intern',
           company: 'Acme',
@@ -974,7 +989,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       const sup1 = (await (
         await fetch(`${BASE_URL}/api/supervisor`, {
           method: 'POST',
-          headers: guest.headers,
+          headers: evalMutationHeaders(guest),
           body: JSON.stringify({ message: 'Set 35 min/day' }),
         })
       ).json()) as { proposalId: string; baseRevision: number };
@@ -983,7 +998,11 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       const driftRes = await fetch(`${BASE_URL}/api/memory`, {
         method: 'PUT',
         headers: guest.headers,
-        body: JSON.stringify({ expectedRevision: sup1.baseRevision, resumeDraft: 'Edited elsewhere' }),
+        body: JSON.stringify({
+          expectedRevision: sup1.baseRevision,
+          expectedGeneration: guest.memory.generation,
+          resumeDraft: 'Edited elsewhere',
+        }),
       });
       expect(driftRes.status).toBe(200);
       const driftedMem = (await driftRes.json()) as StudentMemory;
@@ -1011,7 +1030,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       const sup2 = (await (
         await fetch(`${BASE_URL}/api/supervisor`, {
           method: 'POST',
-          headers: guest.headers,
+          headers: evalMutationHeaders(guest),
           body: JSON.stringify({ message: 'Actually 40 min/day' }),
         })
       ).json()) as { proposalId: string; baseRevision: number };
@@ -1049,12 +1068,15 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       const sup3 = (await (
         await fetch(`${BASE_URL}/api/supervisor`, {
           method: 'POST',
-          headers: guest.headers,
+          headers: evalMutationHeaders(guest),
           body: JSON.stringify({ message: 'Set 30 min/day' }),
         })
       ).json()) as { proposalId: string; baseRevision: number };
 
-      const delRes = await fetch(`${BASE_URL}/api/memory`, { method: 'DELETE', headers: guest.headers });
+      const delRes = await fetch(`${BASE_URL}/api/memory`, {
+        method: 'DELETE',
+        headers: evalMutationHeaders(guest),
+      });
       expect(delRes.status).toBe(200);
       const resetMem = (await delRes.json()) as StudentMemory;
 
@@ -1176,6 +1198,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
         headers: guestA.headers,
         body: JSON.stringify({
           expectedRevision: guestA.memory.revision,
+          expectedGeneration: guestA.memory.generation,
           profile: { name: 'Guest A Secret' },
           resumeDraft: 'Guest A confidential resume draft',
         }),
@@ -1203,7 +1226,7 @@ describe('CareerOS Deterministic Evaluation Harness', () => {
       const supA = (await (
         await fetch(`${BASE_URL}/api/supervisor`, {
           method: 'POST',
-          headers: guestA.headers,
+          headers: evalMutationHeaders(guestA),
           body: JSON.stringify({ message: '45 min/day' }),
         })
       ).json()) as { proposalId: string; baseRevision: number };

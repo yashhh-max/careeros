@@ -1,4 +1,19 @@
 import { z } from 'zod';
+import { isSafeHttpUrl } from './url.js';
+
+export { isSafeHttpUrl };
+
+export function createSafeHttpUrlSchema({ allowEmpty }: { allowEmpty: boolean }) {
+  return z
+    .string()
+    .trim()
+    .max(1000)
+    .refine((value) => (value === '' ? allowEmpty : isSafeHttpUrl(value)), {
+      message: 'URL must use http or https protocol',
+    });
+}
+
+export const SafeHttpUrlSchema = createSafeHttpUrlSchema({ allowEmpty: true });
 
 export const EducationStageSchema = z.enum([
   'Class 10',
@@ -120,9 +135,12 @@ export interface WeeklyPlanItem {
   completed: boolean;
 }
 
+export const LEGACY_SESSION_GENERATION = 'legacy';
+
 export interface StudentMemory {
   sessionId: string;
   revision: number;
+  generation?: string;
   profile: StudentProfile;
   recommendations: CareerRecommendation[];
   roadmap: RoadmapMilestone[];
@@ -137,10 +155,14 @@ export interface StudentMemory {
   updatedAt: string;
 }
 
-export function createEmptyMemory(sessionId: string): StudentMemory {
+export function createEmptyMemory(
+  sessionId: string,
+  generation: string = LEGACY_SESSION_GENERATION
+): StudentMemory {
   return {
     sessionId,
     revision: 0,
+    generation,
     profile: StudentProfileSchema.parse({}),
     recommendations: [],
     roadmap: [],
