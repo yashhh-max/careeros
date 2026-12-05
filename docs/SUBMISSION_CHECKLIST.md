@@ -4,7 +4,7 @@
 - [x] All 8 CareerOS building blocks implemented & connected via `StudentMemory`
 - [x] Live Gemini integration verified (`gemini-3.5-flash-lite`)
 - [x] Opens without mandatory login (signed guest session cookie)
-- [x] `npm test` (33 files / 252 tests), `npm run lint`, `npm run typecheck`, and `npm run build` passing
+- [x] `npm test` (34 files / 259 tests), `npm run lint`, `npm run typecheck`, and `npm run build` passing
 - [ ] **Owner Action:** Approve public GitHub push:
   ```bash
   gh repo create careeros --public --source=. --push

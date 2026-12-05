@@ -11,7 +11,7 @@
 | Server Typecheck | `npx tsc -p tsconfig.server.json --noEmit` | Pass |
 | Unused locals & parameters | `noUnusedLocals` / `noUnusedParameters` in both tsconfigs | Pass |
 | Lint | `npm run lint` (ESLint, `no-explicit-any: error`, `prefer-const`, `no-var`, `eqeqeq`) | Pass |
-| Tests | `npm test` | 33 files / 252 tests pass |
+| Tests | `npm test` | 34 files / 259 tests pass |
 | Production build | `npm run build` | Pass (~265 kB / ~81 kB gzip) |
 
 ## Findings & Fixes Applied
@@ -25,7 +25,7 @@
   - `server/http/{guards,rateLimit,errors,types}.ts` — request guards, bounded limiter, typed error mapping.
   - `server/routes/{memory,ai,supervisor}.routes.ts` — route registration.
   - `server/services/{planProposals,careerPlanMerge,generations}.ts` — proposal state machine, deterministic plan merge, generation normalization.
-- **Verification:** `export { app, server }` preserved; all 252 tests and both typechecks pass.
+- **Verification:** `export { app, server }` preserved; all 259 tests and both typechecks pass.
 
 ### 2. Disabled Content-Security-Policy
 - **Location:** `server/index.ts` (former `helmet({ contentSecurityPolicy: false })`)
@@ -59,4 +59,4 @@
 
 ### 7. Stale documentation
 - **Issue:** Several reports still described the 3-file / 11-test baseline and the old persistence story.
-- **Fix:** Updated `README.md`, `docs/PROJECT_STATUS.md`, `docs/ARCHITECTURE.md`, and this report to the verified 33-file / 252-test baseline and the current server layout. Documents marked as historical snapshots (`docs/EVALUATION_BASELINE.md`, `docs/SECURITY_AUDIT.md`) were intentionally left unchanged.
+- **Fix:** Updated `README.md`, `docs/PROJECT_STATUS.md`, `docs/ARCHITECTURE.md`, and this report to the verified 34-file / 259-test baseline and the current server layout. Documents marked as historical snapshots (`docs/EVALUATION_BASELINE.md`, `docs/SECURITY_AUDIT.md`) were intentionally left unchanged.

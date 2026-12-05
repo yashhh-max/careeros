@@ -11,7 +11,7 @@
 
 ## 2. Verification Summary
 - **7/7 Live Gemini Endpoints:** Verified `200 OK` on `gemini-3.5-flash-lite` (`/api/discover`, `/api/select-career`, `/api/learning/quiz`, `/api/opportunities/analyze`, `/api/profile/ai`, `/api/jobs/analyze`, `/api/supervisor`).
-- **33 files / 252 Automated Tests:** `npm test` passing, covering the API surface, memory store, adaptive planning, supervisor routing, proposal staging/apply, client generation capture, HTTP hardening (CSP, security headers, JSON 404), and config validation.
+- **34 files / 259 Automated Tests:** `npm test` passing, covering the API surface, memory store, adaptive planning, supervisor routing, proposal staging/apply, client generation capture, HTTP hardening (CSP, security headers, JSON 404), config validation, and real-DOM shell/component accessibility.
 - **Static Analysis:** `npm run lint`, `npm run typecheck`, and `npx tsc -p tsconfig.server.json --noEmit` all pass; both configs enforce `strict`, `noUnusedLocals`, and `noUnusedParameters`.
 - **Production Build:** `npm run build` passes (~265 kB / ~81 kB gzip).
 - **Security:** `.env` and `.data/` gitignored; no secrets in `dist/` or Git history; signed guest cookies; exact `APP_ORIGIN` enforcement; strict CSP; bounded sliding-window rate limits; Zod-validated writes; prompt-injection delimiters on all model inputs.

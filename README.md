@@ -110,7 +110,7 @@ npm run build                               # Vite client build + server TypeScr
 
 ## Validated Baseline Security & Testing Evidence
 
-- **Current Verified Baseline:** 33 files / 252 tests passing in the Vitest suite (`npm test`), establishing the validated security and concurrency baseline (signed `careeros_sid` cookies, exact `APP_ORIGIN` enforcement, strict CSP, `TRUST_PROXY=1`, bounded sliding-window rate limiters, optimistic `revision` conflict handling, transactional `proposalId` preview/apply, and real-DOM accessibility assertions).
+- **Current Verified Baseline:** 34 files / 259 tests passing in the Vitest suite (`npm test`), establishing the validated security and concurrency baseline (signed `careeros_sid` cookies, exact `APP_ORIGIN` enforcement, strict CSP, `TRUST_PROXY=1`, bounded sliding-window rate limiters, optimistic `revision` conflict handling, transactional `proposalId` preview/apply, and real-DOM accessibility assertions).
 - **Security Controls:**
   - **Origin Enforcement:** Mutations and AI endpoints enforce exact `APP_ORIGIN` matching and `sec-fetch-site` checks (no wildcard `*`).
   - **Rate Limits & Proxy Trust:** Bounded sliding-window limiters guard `/api/*` ingress (`120/min` per IP), guest session bootstrap (`30/min` per IP, `200/min` global), and AI endpoints (`20/min` per verified guest, `120/min` global default). `TRUST_PROXY=1` trusts only the single reverse-proxy hop in production (`0` locally).

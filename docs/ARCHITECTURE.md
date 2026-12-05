@@ -5,7 +5,7 @@
 - **Backend:** Node.js (`node:22-slim` in Docker) + Express + Helmet + Zod validation + `@google/genai` (`server/`)
 - **Persistence:** Isolated per-guest JSON files under `.data/sessions/<sid>.json` using atomic temp-file write + rename (`server/services/memoryStore.ts`). Client state is coordinated in-memory via `acceptAcknowledgedMemory` (`src/lib/api.ts`), which clears any obsolete `careeros_memory_backup` `localStorage` key rather than persisting memory in `localStorage`.
 - **Deployment:** Single-container Docker service (`Dockerfile`, `PORT=8080`) deployed on a Render Free Web Service at `https://careeros-1-ebek.onrender.com`, serving both `/api/*` and the built Vite SPA (`dist/`).
-- **Testing & Type Checking:** Vitest unit and mocked-Gemini HTTP integration suite (33 files / 252 tests, `npm test`), ESLint (`npm run lint`), and dual TypeScript checks (`npm run typecheck` for `tsconfig.json` and `npx tsc -p tsconfig.server.json --noEmit` for `tsconfig.server.json`). Both configs enforce `strict`, `noUnusedLocals`, and `noUnusedParameters`.
+- **Testing & Type Checking:** Vitest unit and mocked-Gemini HTTP integration suite (34 files / 259 tests, `npm test`), ESLint (`npm run lint`), and dual TypeScript checks (`npm run typecheck` for `tsconfig.json` and `npx tsc -p tsconfig.server.json --noEmit` for `tsconfig.server.json`). Both configs enforce `strict`, `noUnusedLocals`, and `noUnusedParameters`.
 
 ---
 
