@@ -14,7 +14,19 @@ export async function applyCopilotProposal(proposalId: string, expectedRevision:
 }
 
 export function CopilotOutcomeRegion({ outcome, snapshot }: { outcome: OperationOutcome; snapshot: PlanSnapshot | null }) {
-  return <div role="status" aria-live="polite" className="min-h-4 text-xs font-medium text-teal-700 dark:text-teal-300">{copilotStatus(outcome, snapshot)}</div>;
+  const isFailure = outcome.kind === 'apply_failed' || outcome.kind === 'apply_unconfirmed';
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className={`min-h-4 text-xs font-medium ${
+        isFailure ? 'text-red-700 dark:text-red-300' : 'text-teal-700 dark:text-teal-300'
+      }`}
+    >
+      {copilotStatus(outcome, snapshot)}
+    </div>
+  );
 }
 
 interface Props {
@@ -440,6 +452,9 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   const refreshSavedPlan = async (sessionId = memory.sessionId, generation = memory.generation) => {
     try {
       const refreshed = await getMemory();
+      if (!refreshed) {
+        return;
+      }
       if (refreshed.sessionId === sessionId && refreshed.generation === generation && generationRef.current === generation && currentMemoryIdentityRef.current.sessionId === sessionId) {
         onUpdate(refreshed);
         setRefreshedBudget(refreshed.profile.dailyMinutes);
@@ -498,7 +513,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
           type="button"
           onClick={() => sendMessage('I recently started an internship, so I only have 30 minutes a day to learn.')}
           disabled={loading}
-          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
+          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
         >
           Try: "I started an internship, only 30 min/day"
         </button>
@@ -506,7 +521,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
           type="button"
           onClick={() => sendMessage('What should be my next best action this week?')}
           disabled={loading}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           "What is my next best action?"
         </button>

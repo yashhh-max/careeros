@@ -3,8 +3,8 @@
 ## 1. Pre-Submission Checklist
 - [x] All 8 CareerOS building blocks implemented & connected via `StudentMemory`
 - [x] Live Gemini integration verified (`gemini-3.5-flash-lite`)
-- [x] Opens without mandatory login (guest session + `localStorage` fallback)
-- [x] `npm test` (11/11), `npm run typecheck`, `npm run build` passing
+- [x] Opens without mandatory login (signed guest session cookie)
+- [x] `npm test` (33 files / 252 tests), `npm run lint`, `npm run typecheck`, and `npm run build` passing
 - [ ] **Owner Action:** Approve public GitHub push:
   ```bash
   gh repo create careeros --public --source=. --push

@@ -1,8 +1,10 @@
 # Functional Test Report — CareerOS
 
+> **Historical Snapshot:** This report records a point-in-time live API run on 2026-12-03. The model id used then was `gemini-2.5-flash`; the current default and `render.yaml` value is `gemini-3.5-flash-lite`.
+
 **Date:** 2026-12-03  
 **Target Server:** `http://localhost:8080`  
-**Model ID:** `gemini-2.5-flash`
+**Model ID (at time of test):** `gemini-2.5-flash`
 
 ## Summary
 

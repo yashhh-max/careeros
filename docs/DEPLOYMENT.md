@@ -31,7 +31,7 @@ To deploy updates, push the target branch to GitHub (or trigger **Manual Deploy*
 
 Only if you need to provision a brand-new Render service from scratch:
 1. Push this repository to GitHub.
-2. In the Render Dashboard, select **New + → Blueprint** and connect the repository; Render detects `render.yaml` (`plan: free`, `env: docker`, `healthCheckPath: /api/health`, `PORT=8080`, `TRUST_PROXY=1`, and Blueprint default `GEMINI_MODEL=gemini-2.5-flash` for fresh provisioning only).
+2. In the Render Dashboard, select **New + → Blueprint** and connect the repository; Render detects `render.yaml` (`plan: free`, `env: docker`, `healthCheckPath: /api/health`, `PORT=8080`, `TRUST_PROXY=1`, and Blueprint default `GEMINI_MODEL=gemini-3.5-flash-lite` for fresh provisioning only).
 3. Supply the `sync: false` secrets (`GOOGLE_API_KEY`, `SESSION_SIGNING_KEY`, and `APP_ORIGIN` matching your service's exact `https://...` URL) and click **Apply**.
 
 ---

@@ -5,7 +5,28 @@
 - **Backend:** Node.js (`node:22-slim` in Docker) + Express + Helmet + Zod validation + `@google/genai` (`server/`)
 - **Persistence:** Isolated per-guest JSON files under `.data/sessions/<sid>.json` using atomic temp-file write + rename (`server/services/memoryStore.ts`). Client state is coordinated in-memory via `acceptAcknowledgedMemory` (`src/lib/api.ts`), which clears any obsolete `careeros_memory_backup` `localStorage` key rather than persisting memory in `localStorage`.
 - **Deployment:** Single-container Docker service (`Dockerfile`, `PORT=8080`) deployed on a Render Free Web Service at `https://careeros-1-ebek.onrender.com`, serving both `/api/*` and the built Vite SPA (`dist/`).
-- **Testing & Type Checking:** Vitest unit and mocked-Gemini HTTP integration suite (`npm test`), ESLint (`npm run lint`), and dual TypeScript checks (`npm run typecheck` for `tsconfig.json` and `npx tsc -p tsconfig.server.json --noEmit` for `tsconfig.server.json`).
+- **Testing & Type Checking:** Vitest unit and mocked-Gemini HTTP integration suite (33 files / 252 tests, `npm test`), ESLint (`npm run lint`), and dual TypeScript checks (`npm run typecheck` for `tsconfig.json` and `npx tsc -p tsconfig.server.json --noEmit` for `tsconfig.server.json`). Both configs enforce `strict`, `noUnusedLocals`, and `noUnusedParameters`.
+
+---
+
+## Server Module Layout
+The Express app is a thin composition root; each concern lives in its own module so routes stay readable and testable.
+
+| Module | Responsibility |
+| --- | --- |
+| `server/index.ts` (~85 lines) | Composition root: mounts middleware/routes, starts and closes the server. |
+| `server/env.ts` | First-loaded side-effect module that runs `dotenv.config()` before any other module reads `process.env` (skipped under Vitest). |
+| `server/config.ts` | Port, environment flag, trust-proxy policy, security headers (Helmet + CSP), and trusted-origin resolution. |
+| `server/http/guards.ts` | `requireTrustedOrigin`, `requireVerifiedSession`, `requireMemoryGeneration`. |
+| `server/http/rateLimit.ts` | Bounded sliding-window limiter factory and the four app limiters. |
+| `server/http/errors.ts` | Typed mapping from memory-store errors to HTTP responses. |
+| `server/http/types.ts` | `VerifiedRequest` request augmentation. |
+| `server/routes/memory.routes.ts` | `GET/PUT/DELETE /api/memory` and `POST /api/memory/recover`. |
+| `server/routes/ai.routes.ts` | Discovery, career selection, quiz, opportunities, profile, and jobs endpoints. |
+| `server/routes/supervisor.routes.ts` | Supervisor turn and transactional proposal apply. |
+| `server/services/planProposals.ts` | Snapshot comparison, proposal validation, and transactional apply logic. |
+| `server/services/careerPlanMerge.ts` | Deterministic merge that preserves completed work when seeding a new career plan. |
+| `server/services/generations.ts` | Single source of truth for normalizing session generations. |
 
 ---
 
@@ -24,13 +45,14 @@
 
 ## Security & Session Architecture
 - **Signed Guest Cookies (`server/services/sessionAuth.ts`):** `GET /api/memory` issues an `HttpOnly`, `SameSite=Lax` (`Secure` in production) HMAC-SHA256 signed `careeros_sid` cookie (7-day TTL). Invalid or expired cookies are replaced with a fresh guest on `GET /api/memory` without importing prior data; protected routes reject invalid cookies with `401`. Production startup fails fast if `SESSION_SIGNING_KEY` is missing or weak (< 32 random bytes).
-- **Origin & Proxy Controls (`server/index.ts`):** Mutations and AI routes enforce exact `APP_ORIGIN` matching (or HTTPS `RENDER_EXTERNAL_URL` fallback if `APP_ORIGIN` is unset in production; wildcards `*` are rejected) and `sec-fetch-site` checks. `TRUST_PROXY=1` trusts only the single reverse-proxy hop in production (`0` locally).
+- **Origin & Proxy Controls (`server/config.ts`, `server/http/guards.ts`):** Mutations and AI routes enforce exact `APP_ORIGIN` matching (or HTTPS `RENDER_EXTERNAL_URL` fallback if `APP_ORIGIN` is unset in production; wildcards `*` are rejected) and `sec-fetch-site` checks. `TRUST_PROXY=1` trusts only the single reverse-proxy hop in production (`0` locally).
+- **Security Headers:** Helmet sets a strict Content-Security-Policy (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`) with no inline-script allowance; `upgrade-insecure-requests` is production-only. Unknown `/api/*` routes return a JSON `404` instead of the SPA shell.
 - **Bounded Rate Limiters:** Independent sliding-window limiters guard `/api/*` ingress (`120/min` per IP), guest session bootstrap (`30/min` per IP, `200/min` global), and AI endpoints (`20/min` per verified guest, `120/min` global default).
 
 ---
 
 ## AI Services, Supervisor & Adaptive Schedule Flow
-- **`server/services/gemini.ts`:** Server-side `@google/genai` client (`GOOGLE_API_KEY` / `GEMINI_API_KEY` never exposed to browser; configurable `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) with `sanitizeModelJSON`, 25s timeout, 2 attempts, and `generateValidatedJSON`.
+- **`server/services/gemini.ts`:** Server-side `@google/genai` client (`GOOGLE_API_KEY` / `GEMINI_API_KEY` never exposed to browser; configurable `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) with `sanitizeModelJSON`, 25s timeout, 2 attempts, and `generateValidatedJSON`. The model id is resolved lazily via `resolveModelId()` so `.env` overrides are honoured regardless of ESM import order.
 - **`server/services/aiContracts.ts`:** Zod contracts for career discovery, roadmap/plan seeding, practice quizzes, opportunity analysis, resume review, mock interviews, job analysis, and supervisor responses.
 - **`server/services/supervisor.ts`:** Central AI Supervisor (`runSupervisor`), `generateCareerRecommendations`, and `generateRoadmapAndPlan`. User messages in `runSupervisor` are wrapped in `<user_message>` delimiters and treated as untrusted input.
 - **`server/services/proposalStore.ts` & `server/services/adaptivePlan.ts`:**

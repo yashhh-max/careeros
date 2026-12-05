@@ -36,7 +36,7 @@ function tagMemory(memory: StudentMemory, meta: MemoryMeta): void {
  * cross-session responses, and decreasing revisions.
  */
 export function acceptAcknowledgedMemory(
-  candidate: StudentMemory,
+  candidate: StudentMemory | null | undefined,
   explicitMeta?: Partial<MemoryMeta>
 ): StudentMemory | null {
   if (!candidate || typeof candidate !== 'object' || typeof candidate.sessionId !== 'string') {
@@ -46,9 +46,6 @@ export function acceptAcknowledgedMemory(
   const opResetOrder = explicitMeta?.opResetOrder ?? recorded?.opResetOrder ?? completedResetOrder;
   const isReset = explicitMeta?.isReset ?? recorded?.isReset ?? false;
 
-  if (!isReset && opResetOrder < completedResetOrder) {
-    return null;
-  }
   if (opResetOrder < completedResetOrder) {
     return null;
   }
@@ -293,12 +290,20 @@ export async function apiFetch<T>(
   return performApiFetch<T>(path, options, { acceptMemory: true, expectedGeneration });
 }
 
-export const getMemory = async (): Promise<StudentMemory> => {
+/**
+ * Loads the server session. Returns `null` when the response is rejected as
+ * stale and no session has been acknowledged yet — callers must treat that as
+ * "no session loaded" rather than assuming a value.
+ */
+export const getMemory = async (): Promise<StudentMemory | null> => {
   clearObsoleteBackup();
   const startedAtResetOrder = completedResetOrder;
   const serverMem = await apiFetch<StudentMemory>('/api/memory');
   tagMemory(serverMem, { opResetOrder: startedAtResetOrder, isReset: false });
-  return acceptAcknowledgedMemory(serverMem, { opResetOrder: startedAtResetOrder, isReset: false }) ?? (acknowledgedMemory as StudentMemory);
+  return (
+    acceptAcknowledgedMemory(serverMem, { opResetOrder: startedAtResetOrder, isReset: false }) ??
+    acknowledgedMemory
+  );
 };
 
 export const saveMemory = async (
@@ -316,8 +321,30 @@ export const saveMemory = async (
     body: JSON.stringify(payload),
   });
   tagMemory(saved, { opResetOrder: startedAtResetOrder, isReset: false });
-  return acceptAcknowledgedMemory(saved, { opResetOrder: startedAtResetOrder, isReset: false }) ?? (acknowledgedMemory as StudentMemory);
+  return requireAcknowledgedMemory(saved, startedAtResetOrder);
 };
+
+/**
+ * Requires the server response to pass the acceptance gate, or falls back to the
+ * most recently acknowledged memory. Never returns a stale/`null` value typed as
+ * a session, so callers can rely on the non-null return type.
+ */
+function requireAcknowledgedMemory(
+  candidate: StudentMemory,
+  opResetOrder: number
+): StudentMemory {
+  const accepted = acceptAcknowledgedMemory(candidate, { opResetOrder, isReset: false });
+  if (accepted) {
+    return accepted;
+  }
+  if (acknowledgedMemory) {
+    return acknowledgedMemory;
+  }
+  throw new ApiError('Received a stale session response. Refresh and try again.', {
+    status: 409,
+    code: 'REVISION_CONFLICT',
+  });
+}
 
 export interface RecoverMemoryResponse {
   memory: StudentMemory;

@@ -117,7 +117,7 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
               <button
                 key={s}
                 onClick={() => generateQuiz(s)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/60"
               >
                 <Sparkles className="h-3 w-3" /> {s} (Practice Quiz)
               </button>

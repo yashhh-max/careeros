@@ -6,7 +6,7 @@ Copilot separates advisory model commentary from server-owned operation status. 
 
 Commentary is unconstrained when no structured detection fires; status is server-owned; the injection test covers plan content, not all state.
 
-Known accessibility limitation: the dark-mode hover state of the Copilot internship shortcut has insufficient text contrast. The applied and failed Copilot status states were not axe-checked in the final verification run.
+Accessibility: the Copilot internship shortcut now has an explicit dark-mode hover token (`dark:hover:bg-indigo-900/60`) on `text-indigo-300`, which computes to 6.4–7.6:1 contrast over the plausible dark surfaces — above WCAG AA (4.5:1) for normal text. Applied and failed Copilot outcomes now render distinct success/failure colours inside a polite live region. Role, accessible-name, live-region, and keyboard paths are asserted in a real-DOM test suite (`tests/ui.dom.test.tsx`, jsdom + Testing Library); an automated axe runtime scan is still not part of the verification run.
 **Repository:** https://github.com/yashhh-max/careeros
 
 An AI-powered **Career Operating System** (Vertical: **AI-Powered Career OS**) built for **PromptWars x InTheLoop**.
@@ -110,7 +110,7 @@ npm run build                               # Vite client build + server TypeScr
 
 ## Validated Baseline Security & Testing Evidence
 
-- **Production-Verified Baseline (`56f222d`):** 57 tests passing in the Vitest unit and mocked-Gemini HTTP integration suite (`npm test`), establishing the validated security and concurrency baseline (signed `careeros_sid` cookies, exact `APP_ORIGIN` enforcement, `TRUST_PROXY=1`, bounded sliding-window rate limiters, optimistic `revision` conflict handling, and transactional `proposalId` preview/apply).
+- **Current Verified Baseline:** 33 files / 252 tests passing in the Vitest suite (`npm test`), establishing the validated security and concurrency baseline (signed `careeros_sid` cookies, exact `APP_ORIGIN` enforcement, strict CSP, `TRUST_PROXY=1`, bounded sliding-window rate limiters, optimistic `revision` conflict handling, transactional `proposalId` preview/apply, and real-DOM accessibility assertions).
 - **Security Controls:**
   - **Origin Enforcement:** Mutations and AI endpoints enforce exact `APP_ORIGIN` matching and `sec-fetch-site` checks (no wildcard `*`).
   - **Rate Limits & Proxy Trust:** Bounded sliding-window limiters guard `/api/*` ingress (`120/min` per IP), guest session bootstrap (`30/min` per IP, `200/min` global), and AI endpoints (`20/min` per verified guest, `120/min` global default). `TRUST_PROXY=1` trusts only the single reverse-proxy hop in production (`0` locally).

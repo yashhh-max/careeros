@@ -8,7 +8,16 @@ import {
   type SanitizedSchemaIssue,
 } from './aiContracts.js';
 
-const MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+/**
+ * Resolved lazily (not at module load) because `dotenv.config()` runs in the
+ * server entrypoint's module body, which is evaluated after its imports.
+ * Reading `process.env` here guarantees `.env` overrides are honoured.
+ */
+export function resolveModelId(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
 const MAX_ATTEMPTS = 2;
 const MAX_DIAGNOSTIC_ISSUE_CODES = 10;
 
@@ -454,7 +463,7 @@ async function executeJsonAttempt(
   const response = await runWithAbortAndTimeout(
     (abortSignal) =>
       ai.models.generateContent({
-        model: MODEL_ID,
+        model: resolveModelId(),
         contents,
         config: {
           systemInstruction,
@@ -723,20 +732,20 @@ export async function checkGeminiHealth(
   } catch {
     return {
       ok: false,
-      model: MODEL_ID,
+      model: resolveModelId(),
       error: 'Gemini API key is not configured on the server.',
     };
   }
 
   if (signal?.aborted) {
-    return { ok: false, model: MODEL_ID, error: 'Gemini health check cancelled.' };
+    return { ok: false, model: resolveModelId(), error: 'Gemini health check cancelled.' };
   }
 
   try {
     const res = await runWithAbortAndTimeout(
       (abortSignal) =>
         ai.models.generateContent({
-          model: MODEL_ID,
+          model: resolveModelId(),
           contents: 'Reply with OK',
           config: { abortSignal },
         }),
@@ -744,11 +753,11 @@ export async function checkGeminiHealth(
       10000,
       signal
     );
-    return { ok: Boolean(res?.text), model: MODEL_ID };
+    return { ok: Boolean(res?.text), model: resolveModelId() };
   } catch {
     return {
       ok: false,
-      model: MODEL_ID,
+      model: resolveModelId(),
       error: 'Gemini health check failed.',
     };
   }

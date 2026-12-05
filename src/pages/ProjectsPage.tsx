@@ -133,7 +133,7 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                       className={`rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-60 ${
                         p.status === st
                           ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                       }`}
                     >
                       {st}
