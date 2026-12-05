@@ -2,12 +2,150 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Apple-inspired design tokens.
+ *
+ * The palette is a retuned neutral ramp (#f5f5f7 canvas, #1d1d1f ink, #86868b
+ * secondary text) with Apple's marketing blue (#0071e3) as the single accent.
+ * Semantic colours keep their meaning: teal = success, amber = caution,
+ * red = failure. Overriding the existing scales means every component inherits
+ * the new look without scattering hex values through the JSX.
+ */
+@theme {
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", Inter, system-ui, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont,
+    "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  /* Neutrals */
+  --color-slate-50: #f5f5f7;
+  --color-slate-100: #e8e8ed;
+  --color-slate-200: #d2d2d7;
+  --color-slate-300: #c7c7cc;
+  --color-slate-400: #86868b;
+  --color-slate-500: #6e6e73;
+  --color-slate-600: #56565c;
+  --color-slate-700: #424245;
+  --color-slate-800: #2c2c2e;
+  --color-slate-900: #1d1d1f;
+  --color-slate-950: #000000;
+
+  /* Accent (Apple blue) */
+  --color-indigo-50: #eef6ff;
+  --color-indigo-100: #d9ebff;
+  --color-indigo-200: #b3d7ff;
+  --color-indigo-300: #7cbcff;
+  --color-indigo-400: #3d9bff;
+  --color-indigo-500: #0a84ff;
+  --color-indigo-600: #0071e3;
+  --color-indigo-700: #0062c4;
+  --color-indigo-800: #004f9e;
+  --color-indigo-900: #003c78;
+  --color-indigo-950: #00254a;
+
+  /* Success (Apple green) */
+  --color-teal-50: #edfbf3;
+  --color-teal-100: #d3f6e2;
+  --color-teal-200: #a6ecc5;
+  --color-teal-300: #6fdea3;
+  --color-teal-400: #34c77e;
+  --color-teal-500: #1aa965;
+  --color-teal-600: #128a53;
+  --color-teal-700: #0e7045;
+  --color-teal-800: #0b5937;
+  --color-teal-900: #08422a;
+  --color-teal-950: #04291a;
+
+  /* Caution (Apple orange) */
+  --color-amber-50: #fff7e6;
+  --color-amber-100: #ffecc7;
+  --color-amber-200: #ffd894;
+  --color-amber-300: #ffc25c;
+  --color-amber-400: #ffa726;
+  --color-amber-500: #ff9500;
+  --color-amber-600: #a45a00;
+  --color-amber-700: #8a4b00;
+  --color-amber-800: #6f3c00;
+  --color-amber-900: #552e00;
+  --color-amber-950: #331c00;
+
+  /* Failure (Apple red) */
+  --color-red-50: #fff1f2;
+  --color-red-100: #ffe0e3;
+  --color-red-200: #ffc2c9;
+  --color-red-300: #ff949f;
+  --color-red-400: #ff5a68;
+  --color-red-500: #ff3b30;
+  --color-red-600: #d70015;
+  --color-red-700: #b00012;
+  --color-red-800: #8c000e;
+  --color-red-900: #6b000a;
+  --color-red-950: #400006;
+
+  /* Softer, more hardware-like corner radii */
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+}
+
 @layer base {
-  body {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  html {
+    -webkit-text-size-adjust: 100%;
   }
-  code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  body {
+    font-family: var(--font-sans);
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  ::selection {
+    background-color: var(--color-indigo-600);
+    color: #ffffff;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+}
+
+@layer components {
+  /* Apple-style form control: soft fill, no visible border until focus. */
+  .field {
+    @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800;
+  }
+
+  .surface {
+    @apply rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium;
   }
 }
 

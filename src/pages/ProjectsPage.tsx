@@ -75,8 +75,8 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Build & Showcase</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Build & Showcase</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Skill-matched portfolio projects. Completing projects updates your Career Readiness score.
         </p>
       </div>
@@ -93,24 +93,24 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
       )}
 
       {memory.projects.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
+        <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
           <Code2 className="mx-auto mb-2 h-7 w-7 text-slate-400" />
           Select a career in Discover to generate personalized project ideas.
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {memory.projects.map((p) => (
-            <div key={p.id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div key={p.id} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{p.title}</h3>
-                  <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{p.title}</h3>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                     {p.difficulty} · {p.estimatedHours}h
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {p.techStack.map((t) => (
-                    <span key={t} className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">
+                    <span key={t} className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">
                       {t}
                     </span>
                   ))}
@@ -130,7 +130,7 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                       type="button"
                       disabled={savingId === p.id}
                       onClick={() => updateStatus(p.id, st)}
-                      className={`rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-60 ${
+                      className={`rounded-full px-3 py-1 text-xs font-medium disabled:opacity-60 ${
                         p.status === st
                           ? 'bg-indigo-600 text-white'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -147,13 +147,13 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                     value={repoInputs[p.id] ?? p.githubUrl ?? ''}
                     onChange={(e) => setRepoInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
                     placeholder="https://github.com/username/repo"
-                    className="flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-1.5 text-xs dark:border-slate-700"
+                    className="field min-w-0 flex-1"
                   />
                   <button
                     type="button"
                     disabled={savingId === p.id}
                     onClick={() => saveGithub(p.id)}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 dark:bg-slate-700"
+                    className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 dark:bg-slate-700"
                   >
                     Link Repo
                   </button>

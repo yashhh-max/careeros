@@ -85,20 +85,20 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Career Discovery</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Career Discovery</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Tell CareerOS where you are today. AI recommendations are guidance—not rigid aptitude labels.
         </p>
       </div>
 
-      <form onSubmit={handleDiscover} className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+      <form onSubmit={handleDiscover} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
         <div>
           <label htmlFor="discover-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Your Name</label>
           <input
             id="discover-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
             placeholder="e.g. Aarav"
           />
         </div>
@@ -108,7 +108,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             id="discover-stage"
             value={stage}
             onChange={(e) => setStage(e.target.value as EducationStage)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+            className="mt-1 w-full field"
           >
             {STAGES.map((s) => (
               <option key={s} value={s}>{s}</option>
@@ -121,7 +121,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             id="discover-interests"
             value={interests}
             onChange={(e) => setInterests(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
             placeholder="AI, Web Apps, Design, Data"
           />
         </div>
@@ -131,7 +131,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             id="discover-strengths"
             value={strengths}
             onChange={(e) => setStrengths(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
             placeholder="Problem solving, Writing, Math"
           />
         </div>
@@ -141,7 +141,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             id="discover-skills"
             value={skills}
             onChange={(e) => setSkills(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
             placeholder="Python, HTML/CSS, React"
           />
         </div>
@@ -154,7 +154,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             max={480}
             value={dailyMinutes}
             onChange={(e) => setDailyMinutes(Number(e.target.value))}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
           />
         </div>
         <div className="sm:col-span-2">
@@ -163,7 +163,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
             id="discover-aspirations"
             value={aspirations}
             onChange={(e) => setAspirations(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mt-1 w-full field"
             placeholder="Build impactful AI products or land a summer software internship"
           />
         </div>
@@ -172,7 +172,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
           <button
             type="submit"
             disabled={loading}
-            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="ml-auto inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {loading ? 'Analyzing Profile...' : 'Generate Career Recommendations'}
@@ -195,7 +195,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{rec.title}</h3>
+                    <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{rec.title}</h3>
                     <Compass className="h-5 w-5 shrink-0 text-indigo-600" />
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-300">{rec.suitability}</p>
@@ -203,7 +203,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                     <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">Essential Skills</div>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {rec.essentialSkills.map((s) => (
-                        <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                        <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
                           {s}
                         </span>
                       ))}
@@ -221,7 +221,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                 <button
                   onClick={() => handleSelectCareer(rec.title)}
                   disabled={selecting !== null}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-700"
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-700"
                 >
                   {selecting === rec.title ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

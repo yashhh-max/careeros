@@ -43,8 +43,8 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Dynamic Career Roadmap</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Dynamic Career Roadmap</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           {memory.profile.selectedCareer
             ? `Active path: ${memory.profile.selectedCareer}. Completed milestones are preserved across plan updates.`
             : 'Select a career in Discover to generate your personalized roadmap.'}
@@ -63,7 +63,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
       )}
 
       {memory.roadmap.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
+        <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
           <Map className="mx-auto h-8 w-8 text-slate-400" />
           <p className="mt-2 text-sm text-slate-500">No roadmap milestones yet.</p>
         </div>
@@ -74,7 +74,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
             if (items.length === 0) return null;
             return (
               <div key={h} className="space-y-3">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{h}</h2>
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{h}</h2>
                 <div className="grid gap-3">
                   {items.map((m) => {
                     const isSavingAny = savingId !== null;
@@ -87,7 +87,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
                         aria-pressed={m.completed}
                         aria-disabled={isSavingAny || undefined}
                         aria-busy={isSavingItem || undefined}
-                        className={`flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950 ${
+                        className={`flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950 ${
                           isSavingAny ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-indigo-300'
                         }`}
                       >
@@ -103,7 +103,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
                           <span className="mt-1 block text-sm text-slate-600 dark:text-slate-400">{m.description}</span>
                           <span className="mt-2 flex flex-wrap gap-1.5">
                             {m.skillsGained.map((s) => (
-                              <span key={s} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                              <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
                                 {s}
                               </span>
                             ))}

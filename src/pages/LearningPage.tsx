@@ -89,8 +89,8 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Learn & Upskill</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Learn & Upskill</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Skill-gap analysis and curated tasks aligned to your target career.
         </p>
       </div>
@@ -107,7 +107,7 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
       )}
 
       {/* Skill Gap */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Skill-Gap Analysis</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {missingSkills.length === 0 ? (
@@ -130,13 +130,13 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Actionable Learning Tasks</h2>
         {memory.learningTasks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
+          <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
             <BookOpen className="mx-auto mb-2 h-6 w-6 text-slate-400" />
             No learning tasks yet.
           </div>
         ) : (
           memory.learningTasks.map((t) => (
-            <div key={t.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div key={t.id} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-start gap-3">
                 <button
                   type="button"
@@ -176,7 +176,7 @@ export const LearningPage: React.FC<Props> = ({ memory, onUpdate }) => {
       {/* AI Quiz */}
       {(loadingQuiz || quiz.length > 0) && (
         <div className="rounded-xl border border-indigo-200 bg-white p-5 dark:border-indigo-900/50 dark:bg-slate-900">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">AI Practice Quiz: {quizSkill}</h3>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">AI Practice Quiz: {quizSkill}</h3>
           {loadingQuiz ? (
             <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" /> Generating questions...

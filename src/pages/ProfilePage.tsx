@@ -110,13 +110,13 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Professional Identity</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Professional Identity</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Grounded resume review and mock interview prep based strictly on your actual skills and projects.
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <label htmlFor="profile-resume-draft" className="block text-sm font-semibold text-slate-900 dark:text-white">
           Resume / Profile Draft
         </label>
@@ -126,7 +126,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
           onChange={(e) => setResumeText(e.target.value)}
           rows={6}
           placeholder="Paste your resume text, project bullets, or LinkedIn summary here..."
-          className="mt-2 w-full rounded-lg border border-slate-300 bg-transparent p-3 text-sm dark:border-slate-700"
+          className="mt-2 w-full field"
         />
         {statusMessage && (
           <p role="status" aria-live="polite" className="mt-2 text-xs font-medium text-teal-700 dark:text-teal-300">
@@ -143,7 +143,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
             type="button"
             onClick={handleSaveDraft}
             disabled={savingDraft}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-slate-700"
+            className="rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-slate-700"
           >
             {savingDraft ? 'Saving...' : 'Save Draft'}
           </button>
@@ -151,7 +151,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
             type="button"
             onClick={() => runAI('resume-review')}
             disabled={loading !== null}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
           >
             {loading === 'review' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Review Resume
@@ -160,7 +160,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
             type="button"
             onClick={() => runAI('mock-interview')}
             disabled={loading !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+            className="inline-flex items-center gap-2 rounded-full border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
           >
             {loading === 'interview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
             Generate Mock Interview
@@ -169,8 +169,8 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
       </div>
 
       {review && (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Resume Feedback</h2>
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">Resume Feedback</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">{review.summary}</p>
           <div>
             <h3 className="text-xs font-semibold uppercase text-teal-600">Strengths</h3>
@@ -188,8 +188,8 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
       )}
 
       {questions.length > 0 && (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Mock Interview Questions</h2>
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">Mock Interview Questions</h2>
           {questions.map((q, i) => (
             <div key={i} className="rounded-lg border border-slate-100 p-3 dark:border-slate-800">
               <div className="text-xs font-semibold text-indigo-600">{q.focusArea}</div>

@@ -40,22 +40,27 @@ export function AppHeader({
   onOpenMobile,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-8">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl backdrop-saturate-150 dark:border-slate-800/80 dark:bg-slate-950/70 lg:px-10">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onOpenMobile}
-          className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+          className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
+        <span className="hidden text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white sm:inline">
+          CareerOS
+        </span>
+        <span aria-hidden="true" className="hidden h-3.5 w-px bg-slate-300 dark:bg-slate-700 sm:inline" />
+        <div className="truncate text-[13px] font-medium text-slate-500 dark:text-slate-400">
           {selectedCareer || 'Exploring Careers'}
         </div>
       </div>
-      <div className="flex items-center gap-4 text-xs">
+      <div className="flex shrink-0 items-center gap-3 text-xs">
         <span className="hidden font-mono text-slate-600 dark:text-slate-300 sm:inline">{dailyMinutes} min/day</span>
-        <span className="rounded-full bg-teal-50 px-3 py-1 font-mono font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-teal-500" />
           Readiness {readinessTotal}%
         </span>
       </div>
@@ -157,15 +162,15 @@ export function App({ initialStartupState }: AppProps = {}) {
           id="main-content"
           tabIndex={-1}
           aria-labelledby="unavailable-heading"
-          className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-sm focus:outline-none dark:border-red-900 dark:bg-slate-900"
+          className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 focus:outline-none dark:border-slate-800 dark:bg-slate-900"
         >
-          <h1 id="unavailable-heading" className="text-lg font-bold text-red-600 dark:text-red-400">
+          <h1 id="unavailable-heading" className="text-2xl font-semibold tracking-tight text-red-600 dark:text-red-400">
             Session Storage Unavailable
           </h1>
-          <p role="alert" aria-live="assertive" className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+          <p role="alert" aria-live="assertive" className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {startup.errorMessage}
           </p>
-          <div role="status" aria-live="polite" className="mt-3 min-h-4 text-xs text-slate-600 dark:text-slate-400">
+          <div role="status" aria-live="polite" className="mt-3 min-h-4 text-xs text-slate-500 dark:text-slate-400">
             {startup.statusMessage}
           </div>
           <button
@@ -173,7 +178,7 @@ export function App({ initialStartupState }: AppProps = {}) {
             onClick={() => void controller.loadSession()}
             disabled={isRetrying}
             aria-busy={isRetrying}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-slate-900"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-slate-900"
           >
             {isRetrying ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -190,8 +195,12 @@ export function App({ initialStartupState }: AppProps = {}) {
   if (startup.phase === 'loading' || !startup.memory) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-          <Loader2 className="h-6 w-6 animate-spin text-indigo-600" aria-hidden="true" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-full border border-slate-200 bg-white/85 px-5 py-3 text-sm text-slate-600 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" aria-hidden="true" />
           <span>Loading CareerOS session...</span>
         </div>
       </div>
@@ -205,7 +214,7 @@ export function App({ initialStartupState }: AppProps = {}) {
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-indigo-600 focus:px-5 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2"
       >
         Skip to main content
       </a>
@@ -236,7 +245,7 @@ export function App({ initialStartupState }: AppProps = {}) {
           ref={mainContentRef}
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 p-4 focus:outline-none lg:p-8"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10"
         >
           <Suspense
             fallback={

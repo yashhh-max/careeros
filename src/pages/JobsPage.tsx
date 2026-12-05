@@ -88,13 +88,13 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Internships & Jobs</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Internships & Jobs</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Analyze any job description against your skills and track applications.
         </p>
       </div>
 
-      <form onSubmit={analyzeJD} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+      <form onSubmit={analyzeJD} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
         <div>
           <label htmlFor="jobs-role" className="sr-only">Target Role</label>
           <input
@@ -102,7 +102,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
             value={role}
             onChange={(e) => setRole(e.target.value)}
             placeholder="Target Role (e.g. Frontend Intern)"
-            className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="w-full field"
           />
         </div>
         <div>
@@ -112,7 +112,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="Company Name"
-            className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="w-full field"
           />
         </div>
         <div className="sm:col-span-2">
@@ -123,7 +123,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
             onChange={(e) => setJdText(e.target.value)}
             rows={3}
             placeholder="Paste job description here..."
-            className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="w-full field"
           />
         </div>
         {statusMessage && (
@@ -140,7 +140,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Analyze JD & Track
@@ -150,10 +150,10 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
 
       <div className="space-y-3">
         {memory.applications.map((app) => (
-          <div key={app.id} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div key={app.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {app.role} · <span className="text-slate-500 dark:text-slate-400">{app.company}</span>
                 </h3>
               </div>
@@ -174,7 +174,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                 <div className="text-xs font-semibold text-teal-700 dark:text-teal-300">Matching Skills</div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {app.matchingSkills.map((s) => (
-                    <span key={s} className="rounded bg-teal-50 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-950/40 dark:text-teal-300">{s}</span>
+                    <span key={s} className="rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-950/40 dark:text-teal-300">{s}</span>
                   ))}
                 </div>
               </div>
@@ -182,7 +182,7 @@ export const JobsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                 <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">Missing Skills</div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {app.missingSkills.map((s) => (
-                    <span key={s} className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">{s}</span>
+                    <span key={s} className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">{s}</span>
                   ))}
                 </div>
               </div>

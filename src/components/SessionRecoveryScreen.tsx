@@ -60,14 +60,14 @@ export const SessionRecoveryScreen: React.FC<SessionRecoveryScreenProps> = ({
         id="main-content"
         tabIndex={-1}
         aria-labelledby="recovery-heading"
-        className="w-full max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm focus:outline-none dark:border-amber-900/60 dark:bg-slate-900 sm:p-8"
+        className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_24px_60px_-32px_rgba(0,0,0,0.3)] focus:outline-none dark:border-slate-800 dark:bg-slate-900 sm:p-8"
       >
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-amber-50 p-2.5 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+          <div className="rounded-2xl bg-amber-50 p-2.5 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 id="recovery-heading" className="text-xl font-bold text-slate-900 dark:text-white">
+            <h1 id="recovery-heading" className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Saved Session Damaged
             </h1>
             <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
@@ -110,7 +110,7 @@ export const SessionRecoveryScreen: React.FC<SessionRecoveryScreenProps> = ({
               type="button"
               onClick={onRequestConfirm}
               disabled={isBusy}
-              className={`inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_CLASS}`}
+              className={`inline-flex items-center gap-2 rounded-full bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_CLASS}`}
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Recover Damaged Session
@@ -120,7 +120,7 @@ export const SessionRecoveryScreen: React.FC<SessionRecoveryScreenProps> = ({
               onClick={onRetryRead}
               disabled={isBusy}
               aria-busy={isRetrying}
-              className={`inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${FOCUS_RING_CLASS}`}
+              className={`inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${FOCUS_RING_CLASS}`}
             >
               {isRetrying ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -151,7 +151,7 @@ export const SessionRecoveryScreen: React.FC<SessionRecoveryScreenProps> = ({
                 onClick={onConfirmRecover}
                 disabled={isBusy}
                 aria-busy={isRecovering}
-                className={`inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_CLASS}`}
+                className={`inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_CLASS}`}
               >
                 {isRecovering && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {isRecovering ? 'Recovering Session...' : 'Confirm Fresh Session'}
