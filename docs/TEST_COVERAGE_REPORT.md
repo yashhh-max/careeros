@@ -38,3 +38,4 @@ The suite is deliberately layered:
 - `App.tsx` (12.79%) is the composition shell: routing, the initial `GET /api/memory` bootstrap, and the recovery screen switch. It is exercised end-to-end by the HTTP integration suites rather than unit-rendered, because each render triggers a network bootstrap.
 - Page components other than `CopilotPage` are covered primarily through server-render marks and integration flows; they contain little logic beyond presentational bindings.
 - Coverage is a diagnostic, not a target: the suite prioritises the invariants (session safety, concurrency, prompt-injection boundaries, accessibility semantics) over raw line counts.
+- `vite.config.ts` enforces regression floors in `test.coverage.thresholds` (statements 75, branches 70, functions 70, lines 75), so `npm run coverage` fails if the suite drops below the verified baseline.
