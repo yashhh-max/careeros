@@ -110,7 +110,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Professional Identity</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Professional Identity</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Grounded resume review and mock interview prep based strictly on your actual skills and projects.
         </p>
@@ -160,7 +160,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
             type="button"
             onClick={() => runAI('mock-interview')}
             disabled={loading !== null}
-            className="inline-flex items-center gap-2 rounded-full border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+            className="inline-flex items-center gap-2 rounded-full border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
           >
             {loading === 'interview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
             Generate Mock Interview
@@ -173,13 +173,13 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">Resume Feedback</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">{review.summary}</p>
           <div>
-            <h3 className="text-xs font-semibold uppercase text-teal-600">Strengths</h3>
+            <h3 className="text-xs font-semibold text-teal-700 dark:text-teal-300">Strengths</h3>
             <ul className="mt-1 list-disc pl-4 text-sm text-slate-600 dark:text-slate-400">
               {review.strengths.map((s, i) => <li key={i}>{s}</li>)}
             </ul>
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase text-amber-600">Improvements</h3>
+            <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-300">Improvements</h3>
             <ul className="mt-1 list-disc pl-4 text-sm text-slate-600 dark:text-slate-400">
               {review.improvements.map((s, i) => <li key={i}>{s}</li>)}
             </ul>
@@ -192,7 +192,7 @@ export const ProfilePage: React.FC<Props> = ({ memory, onUpdate }) => {
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">Mock Interview Questions</h2>
           {questions.map((q, i) => (
             <div key={i} className="rounded-lg border border-slate-100 p-3 dark:border-slate-800">
-              <div className="text-xs font-semibold text-indigo-600">{q.focusArea}</div>
+              <div className="text-xs font-semibold text-indigo-700">{q.focusArea}</div>
               <div className="mt-1 text-sm font-medium text-slate-900 dark:text-white">{q.question}</div>
               <div className="mt-1 text-xs text-slate-500">What good looks like: {q.whatGoodLooksLike}</div>
             </div>

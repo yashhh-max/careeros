@@ -35,7 +35,7 @@ export const SettingsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Settings & Privacy</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Settings & Privacy</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Manage your isolated guest session and CareerOS memory.
         </p>

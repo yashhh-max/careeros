@@ -3,36 +3,29 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Apple-inspired design tokens.
- *
- * The palette is a retuned neutral ramp (#f5f5f7 canvas, #1d1d1f ink, #86868b
- * secondary text) with Apple's marketing blue (#0071e3) as the single accent.
- * Semantic colours keep their meaning: teal = success, amber = caution,
- * red = failure. Overriding the existing scales means every component inherits
- * the new look without scattering hex values through the JSX.
+ * CareerOS uses Apple's restrained product vocabulary: a #f5f5f7 workspace,
+ * white content surfaces, #1d1d1f ink, and #0071e3 reserved for actions and
+ * meaningful data. One system font family keeps every screen in the same voice.
  */
 @theme {
   --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Inter, system-ui, sans-serif;
-  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont,
-    "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
-    monospace;
+    "Segoe UI", system-ui, sans-serif;
+  --font-display: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Neutrals */
   --color-slate-50: #f5f5f7;
-  --color-slate-100: #e8e8ed;
-  --color-slate-200: #d2d2d7;
+  --color-slate-100: #eeeef1;
+  --color-slate-200: #e5e5e9;
   --color-slate-300: #c7c7cc;
-  --color-slate-400: #86868b;
-  --color-slate-500: #6e6e73;
-  --color-slate-600: #56565c;
-  --color-slate-700: #424245;
+  --color-slate-400: #6e6e73;
+  --color-slate-500: #636366;
+  --color-slate-600: #515154;
+  --color-slate-700: #3a3a3c;
   --color-slate-800: #2c2c2e;
-  --color-slate-900: #1d1d1f;
+  --color-slate-900: #1c1c1e;
   --color-slate-950: #000000;
 
-  /* Accent (Apple blue) */
   --color-indigo-50: #eef6ff;
   --color-indigo-100: #d9ebff;
   --color-indigo-200: #b3d7ff;
@@ -45,7 +38,6 @@
   --color-indigo-900: #003c78;
   --color-indigo-950: #00254a;
 
-  /* Success (Apple green) */
   --color-teal-50: #edfbf3;
   --color-teal-100: #d3f6e2;
   --color-teal-200: #a6ecc5;
@@ -58,7 +50,6 @@
   --color-teal-900: #08422a;
   --color-teal-950: #04291a;
 
-  /* Caution (Apple orange) */
   --color-amber-50: #fff7e6;
   --color-amber-100: #ffecc7;
   --color-amber-200: #ffd894;
@@ -71,7 +62,6 @@
   --color-amber-900: #552e00;
   --color-amber-950: #331c00;
 
-  /* Failure (Apple red) */
   --color-red-50: #fff1f2;
   --color-red-100: #ffe0e3;
   --color-red-200: #ffc2c9;
@@ -84,11 +74,10 @@
   --color-red-900: #6b000a;
   --color-red-950: #400006;
 
-  /* Softer, more hardware-like corner radii */
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.75rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
 }
 
 @layer base {
@@ -98,7 +87,7 @@
 
   body {
     font-family: var(--font-sans);
-    letter-spacing: -0.011em;
+    letter-spacing: -0.003em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -107,16 +96,38 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+
+  h1 {
+    letter-spacing: -0.022em;
+  }
+
+  h2 {
+    letter-spacing: -0.012em;
   }
 
   p {
     text-wrap: pretty;
   }
 
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: 3px;
+  }
+
   .dark {
     color-scheme: dark;
+    --color-slate-400: #a1a1a6;
+    --color-slate-500: #98989d;
   }
 
   ::selection {
@@ -131,17 +142,12 @@
 }
 
 @layer components {
-  /* Apple-style form control: soft fill, no visible border until focus. */
   .field {
-    @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800;
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400;
   }
 
   .surface {
     @apply rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900;
-  }
-
-  .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400;
   }
 
   .pill {

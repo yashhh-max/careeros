@@ -86,7 +86,7 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Opportunity Radar</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Opportunity Radar</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Curated verified sources + paste any hackathon, fellowship, or scholarship description for AI eligibility analysis.
         </p>
@@ -179,7 +179,7 @@ export const OpportunitiesPage: React.FC<Props> = ({ memory, onUpdate }) => {
                 href={o.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-400"
               >
                 Official Source <ExternalLink className="h-3 w-3" />
               </a>

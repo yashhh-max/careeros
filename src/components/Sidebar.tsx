@@ -159,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/35 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
@@ -169,18 +169,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
         role={isMobileDialog ? 'dialog' : undefined}
         aria-modal={isMobileDialog ? true : undefined}
         aria-label={isMobileDialog ? 'Main Navigation' : undefined}
-        className={`fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-xl transition-transform duration-200 dark:border-slate-800/80 dark:bg-slate-950/90 lg:static lg:flex lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-slate-200 bg-slate-50 transition-transform duration-200 dark:border-slate-800 dark:bg-slate-950 lg:static lg:flex lg:translate-x-0 ${
           mobileOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between px-5">
+        <div className="flex h-20 items-center justify-between px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-slate-900 text-[13px] font-semibold text-white dark:bg-white dark:text-slate-900">
-              C
-            </div>
+            <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden="true">
+              <path
+                d="M24.5 9.5a10 10 0 1 0 1.2 10.8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                className="text-indigo-700 dark:text-indigo-400"
+              />
+              <path
+                d="M20 16h7m-3-3 3 3-3 3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-slate-900 dark:text-white"
+              />
+            </svg>
             <div>
-              <div className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">CareerOS</div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">AI Career Companion</div>
+              <div className="text-[17px] font-semibold tracking-tight text-slate-900 dark:text-white">CareerOS</div>
+              <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Personal workspace</div>
             </div>
           </div>
           <button
@@ -193,10 +209,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main Navigation">
+        <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-3" aria-label="Main Navigation">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+              <div className="px-3 pb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                 {group.label}
               </div>
               {group.items.map((item) => {
@@ -211,9 +227,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                     aria-current={active ? 'page' : undefined}
                     aria-label={item.label}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
+                    className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
                       active
-                        ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
+                        ? 'bg-slate-100 font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white'
                     }`}
                   >

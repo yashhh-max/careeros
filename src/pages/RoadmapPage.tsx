@@ -43,7 +43,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Dynamic Career Roadmap</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Dynamic Career Roadmap</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           {memory.profile.selectedCareer
             ? `Active path: ${memory.profile.selectedCareer}. Completed milestones are preserved across plan updates.`
@@ -74,7 +74,7 @@ export const RoadmapPage: React.FC<Props> = ({ memory, onUpdate }) => {
             if (items.length === 0) return null;
             return (
               <div key={h} className="space-y-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{h}</h2>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">{h}</h2>
                 <div className="grid gap-3">
                   {items.map((m) => {
                     const isSavingAny = savingId !== null;

@@ -85,7 +85,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Career Discovery</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Career Discovery</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Tell CareerOS where you are today. AI recommendations are guidance—not rigid aptitude labels.
         </p>
@@ -196,11 +196,11 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{rec.title}</h3>
-                    <Compass className="h-5 w-5 shrink-0 text-indigo-600" />
+                    <Compass className="h-5 w-5 shrink-0 text-indigo-700" />
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-300">{rec.suitability}</p>
                   <div>
-                    <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">Essential Skills</div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">Essential Skills</div>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {rec.essentialSkills.map((s) => (
                         <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
@@ -210,7 +210,7 @@ export const DiscoverPage: React.FC<Props> = ({ memory, onUpdate, onGoRoadmap })
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">First Steps</div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">First Steps</div>
                     <ul className="mt-1 list-disc pl-4 text-xs text-slate-600 dark:text-slate-400">
                       {rec.firstSteps.slice(0, 3).map((step, i) => (
                         <li key={i}>{step}</li>

@@ -183,7 +183,7 @@ export function ProposalPreviewCard({
       </p>
       {proposal.dailyMinutes !== undefined && (
         <p className="text-xs text-teal-800 dark:text-teal-300">
-          New daily budget: <span className="font-mono font-semibold">{proposal.dailyMinutes} min/day</span>{' '}
+          New daily budget: <span className="tabular-nums font-semibold">{proposal.dailyMinutes} min/day</span>{' '}
           (completed milestones and {completedWeeklyCount} completed weekly item{completedWeeklyCount === 1 ? '' : 's'} preserved)
         </p>
       )}
@@ -197,7 +197,7 @@ export function ProposalPreviewCard({
       )}
 
       <div className="space-y-2 pt-1">
-        <div className="text-xs font-semibold uppercase tracking-wider text-teal-900 dark:text-teal-200">
+        <div className="text-xs font-semibold text-teal-900 dark:text-teal-200">
           Schedule Preview by Day (Budget: {previewDailyBudget} min/day)
         </div>
         {groupedPreview.length === 0 ? (
@@ -213,7 +213,7 @@ export function ProposalPreviewCard({
               >
                 <div className="flex items-center justify-between border-b border-teal-100 pb-1.5 text-xs font-semibold text-teal-900 dark:border-teal-900/50 dark:text-teal-200">
                   <span>{group.day}</span>
-                  <span className="font-mono">
+                  <span className="tabular-nums">
                     {group.totalMinutes} / {previewDailyBudget} min
                   </span>
                 </div>
@@ -224,7 +224,7 @@ export function ProposalPreviewCard({
                         <span className="font-medium">{item.focus}</span>{' '}
                         <span className="text-slate-500 dark:text-slate-300">({item.module})</span>
                       </span>
-                      <span className="shrink-0 font-mono text-slate-500 dark:text-slate-300">{item.minutes}m</span>
+                      <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-300">{item.minutes}m</span>
                     </li>
                   ))}
                 </ul>
@@ -502,7 +502,7 @@ export const CopilotPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Personal AI Career Agent</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Personal AI Career Agent</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Central Supervisor with shared memory across all 8 CareerOS modules.
         </p>

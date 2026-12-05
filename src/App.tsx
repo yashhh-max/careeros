@@ -40,27 +40,26 @@ export function AppHeader({
   onOpenMobile,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl backdrop-saturate-150 dark:border-slate-800/80 dark:bg-slate-950/70 lg:px-10">
+    <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950 lg:hidden">
       <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onOpenMobile}
-          className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+          className="-ml-2 rounded-full p-2 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <span className="hidden text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white sm:inline">
+        <span className="shrink-0 text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
           CareerOS
         </span>
         <span aria-hidden="true" className="hidden h-3.5 w-px bg-slate-300 dark:bg-slate-700 sm:inline" />
-        <div className="truncate text-[13px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="hidden truncate text-[13px] text-slate-500 dark:text-slate-400 sm:block">
           {selectedCareer || 'Exploring Careers'}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3 text-xs">
-        <span className="hidden font-mono text-slate-600 dark:text-slate-300 sm:inline">{dailyMinutes} min/day</span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+        <span className="hidden text-slate-600 dark:text-slate-300 sm:inline">{dailyMinutes} min/day</span>
+        <span className="font-medium tabular-nums text-slate-700 dark:text-slate-300">
           Readiness {readinessTotal}%
         </span>
       </div>
@@ -198,9 +197,9 @@ export function App({ initialStartupState }: AppProps = {}) {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-3 rounded-full border border-slate-200 bg-white/85 px-5 py-3 text-sm text-slate-600 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
+          className="flex items-center gap-3 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
         >
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" aria-hidden="true" />
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-700" aria-hidden="true" />
           <span>Loading CareerOS session...</span>
         </div>
       </div>
@@ -245,12 +244,12 @@ export function App({ initialStartupState }: AppProps = {}) {
           ref={mainContentRef}
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10"
+          className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
         >
           <Suspense
             fallback={
               <div className="flex min-h-[40vh] items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+                <Loader2 className="h-6 w-6 animate-spin text-indigo-700" />
               </div>
             }
           >

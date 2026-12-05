@@ -75,7 +75,7 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Build & Showcase</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">Build & Showcase</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
           Skill-matched portfolio projects. Completing projects updates your Career Readiness score.
         </p>
@@ -104,13 +104,13 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{p.title}</h3>
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                     {p.difficulty} · {p.estimatedHours}h
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {p.techStack.map((t) => (
-                    <span key={t} className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">
+                    <span key={t} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
                       {t}
                     </span>
                   ))}
@@ -163,7 +163,7 @@ export const ProjectsPage: React.FC<Props> = ({ memory, onUpdate }) => {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Open GitHub repository for ${p.title}`}
-                      className="text-indigo-600"
+                      className="text-indigo-700"
                     >
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     </a>
